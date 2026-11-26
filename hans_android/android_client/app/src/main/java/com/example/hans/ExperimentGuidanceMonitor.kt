@@ -26,7 +26,8 @@ class ExperimentGuidanceMonitor {
         condition = selectedCondition
         val targetVisible = isTargetVisible(visibleObjects)
         targetWasVisible = targetVisible
-        handPromptSent = targetVisible && visibleObjects.none { it.isHand }
+        handPromptSent = selectedCondition in RECOVERY_CONDITIONS &&
+            targetVisible && visibleObjects.none { it.isHand }
         lastReferenceObject = if (!targetVisible && condition == 2) {
             findReferenceObject(visibleObjects)?.label
         } else {
@@ -43,7 +44,7 @@ class ExperimentGuidanceMonitor {
         if (visibleObjects.any { it.isHand }) {
             handPromptSent = false
         }
-        if (activeCondition !in RECOVERY_CONDITIONS || activeTarget.isBlank() || activeTarget == "none") {
+        if (activeCondition !in EXPERIMENT_CONDITIONS || activeTarget.isBlank() || activeTarget == "none") {
             target = ""
             targetWasVisible = false
             handPromptSent = false
@@ -62,6 +63,9 @@ class ExperimentGuidanceMonitor {
             targetWasVisible = false
             handPromptSent = false
 
+            if (condition == 0) {
+                return emptyList()
+            }
             if (condition == 1 && wasVisible) {
                 return listOf(handleTargetNotVisible(condition, target, visibleObjects))
             }
@@ -81,11 +85,11 @@ class ExperimentGuidanceMonitor {
         }
 
         val messages = mutableListOf<String>()
-        if (!targetWasVisible) {
+        if (!targetWasVisible && condition in RECOVERY_CONDITIONS) {
             messages += "${target.replaceFirstChar { it.uppercase(Locale.ROOT) }} detected."
-            targetWasVisible = true
-            lastReferenceObject = null
         }
+        targetWasVisible = true
+        lastReferenceObject = null
         if (visibleObjects.none { it.isHand } && !handPromptSent) {
             messages += HAND_PROMPT
             handPromptSent = true
@@ -151,6 +155,7 @@ class ExperimentGuidanceMonitor {
 
     companion object {
         private const val HAND_PROMPT = "Please bring your hand into view to begin guidance."
+        private val EXPERIMENT_CONDITIONS = setOf(0, 1, 2)
         private val RECOVERY_CONDITIONS = setOf(1, 2)
 
         private val CATEGORIES = mapOf(

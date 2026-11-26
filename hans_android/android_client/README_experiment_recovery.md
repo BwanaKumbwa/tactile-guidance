@@ -6,11 +6,11 @@ This README describes the target-recovery behavior added for Experiment mode. Us
 
 | State | Behavior |
 |---|---|
-| Condition 0 | Existing HANS target selection and guidance behavior. |
+| Condition 0 | Existing HANS target selection and guidance behavior. If the selected target is visible but the hand is not, ask the participant to bring their hand into view once; reset the prompt when the hand reappears. |
 | Condition 1 | If the selected target is not visible, keep it active and ask the participant to move the camera around. Do not name contextual objects or suggest a direction. |
 | Condition 2 | If the selected target is not visible, use the highest-confidence visible object in the same category as a possible reference, and describe it as being on the left or right half of the image. The horizontal midpoint belongs to the right half. If no related reference is visible, say: “Condition 2 not possible, no semantically similar object in view”. |
 
-For both recovery conditions, announce the target once when it enters view, whether or not a hand is visible. Begin normal guidance only when the hand is visible. If the target is visible but the hand is not, ask the participant to bring their hand into view once; reset this prompt when the hand reappears. If the target disappears after being visible, provide the applicable exploration cue again.
+In every Experiment condition, if the selected target is visible but the hand is not, ask the participant to bring their hand into view once; reset this prompt when the hand reappears. Begin normal guidance only when the hand is visible. For Conditions 1 and 2, also announce the target once when it enters view, whether or not a hand is visible. If the target disappears after being visible, provide the applicable exploration cue again.
 
 Condition 2 uses these category groups:
 
@@ -27,11 +27,11 @@ Related-object proximity is described as uncertain (“may be nearby”); the sy
 
 | File | Detailed description |
 |---|---|
-| [`ExperimentGuidanceMonitor.kt`](app/src/main/java/com/example/hans/ExperimentGuidanceMonitor.kt) | Shared state machine used by both Android app flavors. It matches visible labels to the active target, chooses the highest-confidence related object for Condition 2, and derives left or right from its horizontal image position; the exact midpoint is assigned to the right half. It remembers whether the target was visible, whether a hand prompt has already been spoken, and which reference object was last cued, preventing repeated speech on every frame while allowing a new announcement after a visibility transition. |
+| [`ExperimentGuidanceMonitor.kt`](app/src/main/java/com/example/hans/ExperimentGuidanceMonitor.kt) | Shared state machine used by both Android app flavors. It matches visible labels to the active target, chooses the highest-confidence related object for Condition 2, and derives left or right from its horizontal image position; the exact midpoint is assigned to the right half. It prompts for the hand once whenever the target is visible without a hand in any Experiment condition, and announces target detection on visibility transitions in Conditions 1/2. It also tracks which reference object was last cued, preventing repeated speech on every frame while allowing a new cue after a change. |
 | [`LocalHansBrain.kt`](app/src/main/java/com/example/hans/ai/LocalHansBrain.kt) | Implements the withArcore target-request path. In Experiment mode it rejects requests naming multiple supported objects and refuses multiple `set_target` tool calls. For Conditions 1/2 it keeps a selected target active when absent and returns the condition-specific recovery response from the current detections; it also reports target and hand state for supported open-vocabulary selections. Usage and Condition 0 retain their existing response path. |
 | [`withArcore/MainActivity.kt`](app/src/withArcore/kotlin/com/example/hans/MainActivity.kt) | Connects `LocalHansBrain` to the shared monitor. It initializes monitor state when a target is selected, supplies tracked camera detections and hand detections on each frame, and speaks only messages returned for a state transition. The existing haptic-navigation call and its detection inputs remain unchanged. |
 | [`noArcore/MainActivity.kt`](app/src/noArcore/kotlin/com/example/hans/MainActivity.kt) | Adds the saved Experiment mode and condition to each `/api/command` request. It reads the backend’s active target and streamed detection boxes, including confidence and hand identity, then feeds those updates into the same monitor so target and hand notifications follow the same one-shot rules as the withArcore flavor. |
-| [`ExperimentGuidanceMonitorTest.kt`](app/src/test/java/com/example/hans/ExperimentGuidanceMonitorTest.kt) | JVM unit tests for generic Condition 1 wording, Condition 2 confidence-based reference selection and direction, delayed reference-object cues, one-shot target/hand prompts, re-announcement after a target leaves and re-enters view, and the absence of recovery prompts in Condition 0. |
+| [`ExperimentGuidanceMonitorTest.kt`](app/src/test/java/com/example/hans/ExperimentGuidanceMonitorTest.kt) | JVM unit tests for generic Condition 1 wording, Condition 2 confidence-based reference selection and direction, delayed reference-object cues, one-shot target/hand prompts, re-announcement after a target leaves and re-enters view, and the Condition 0 hand prompt without recovery announcements. |
 
 ### Python server
 

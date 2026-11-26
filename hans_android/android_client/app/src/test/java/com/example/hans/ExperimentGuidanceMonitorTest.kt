@@ -95,9 +95,23 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
-    fun conditionZeroDoesNotAddRecoveryPrompts() {
+    fun conditionZeroPromptsForHandOnlyWhenTargetIsVisible() {
         val monitor = ExperimentGuidanceMonitor()
-        assertTrue(monitor.update("cup", 0, listOf(obj("cup"))).isEmpty())
+        val targetVisible = listOf(obj("cup"))
+        monitor.selectTarget("cup", 0, targetVisible)
+
+        assertEquals(
+            listOf("Please bring your hand into view to begin guidance."),
+            monitor.update("cup", 0, targetVisible)
+        )
+        assertTrue(monitor.update("cup", 0, targetVisible).isEmpty())
+
+        val handVisible = targetVisible + obj("hand", isHand = true)
+        assertTrue(monitor.update("cup", 0, handVisible).isEmpty())
+        assertEquals(
+            listOf("Please bring your hand into view to begin guidance."),
+            monitor.update("cup", 0, targetVisible)
+        )
     }
 
     private fun obj(
