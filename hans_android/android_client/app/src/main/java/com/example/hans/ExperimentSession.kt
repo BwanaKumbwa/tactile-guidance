@@ -7,6 +7,7 @@ object ExperimentSession {
     private const val KEY_MODE = "mode"
     private const val KEY_PARTICIPANT_ID = "participant_id"
     private const val KEY_CONDITION = "condition"
+    internal val stateLock = Any()
 
     enum class Mode {
         USAGE,
@@ -25,13 +26,32 @@ object ExperimentSession {
             .apply()
     }
 
-    fun startExperiment(context: Context, participantId: String, condition: Int) {
+    fun startExperiment(context: Context, participantId: String) {
+        synchronized(stateLock) {
+            val activeTrialCondition =
+                ExperimentTrialLogger.activeTrialCondition(context, participantId)
+            preferences(context).edit()
+                .putString(KEY_MODE, Mode.EXPERIMENT.name)
+                .putString(KEY_PARTICIPANT_ID, participantId)
+                .putInt(KEY_CONDITION, activeTrialCondition ?: 0)
+                .apply()
+        }
+    }
+
+    fun setCondition(context: Context, condition: Int): Boolean {
         require(condition in 0..2)
-        preferences(context).edit()
-            .putString(KEY_MODE, Mode.EXPERIMENT.name)
-            .putString(KEY_PARTICIPANT_ID, participantId)
-            .putInt(KEY_CONDITION, condition)
-            .apply()
+        synchronized(stateLock) {
+            val session = current(context)
+            val participantId = session.participantId ?: return false
+            if (session.mode != Mode.EXPERIMENT ||
+                ExperimentTrialLogger.hasActiveTrial(context, participantId)
+            ) {
+                return false
+            }
+
+            preferences(context).edit().putInt(KEY_CONDITION, condition).apply()
+            return true
+        }
     }
 
     fun current(context: Context): State {

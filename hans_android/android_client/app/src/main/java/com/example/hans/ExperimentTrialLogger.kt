@@ -14,49 +14,53 @@ import java.util.TimeZone
 
 class ExperimentTrialLogger private constructor(
     context: Context,
-    private val participantId: String,
-    private val condition: Int
+    private val participantId: String
 ) {
+    private val appContext = context.applicationContext
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    private val storageKey = "trials_${participantId}_$condition"
-    private val activeTrialKey = "active_trial_${participantId}_$condition"
+    private val storageKey = "trials_$participantId"
+    private val activeTrialKey = "active_trial_$participantId"
+    private val legacyCleanupKey = "legacy_cleanup_$participantId"
     private val logDirectory = File(context.filesDir, "experiment_logs")
     private val csv = AtomicFile(
         File(
             logDirectory,
-            "participant_${fileSafe(participantId)}_condition_$condition.csv"
+            "participant_${fileSafe(participantId)}.csv"
         ).also {
             if (!logDirectory.exists() && !logDirectory.mkdirs()) {
                 throw IllegalStateException("Could not create experiment log directory")
             }
         }
     )
+    private var cleanupLegacyCsvs = preferences.getBoolean(legacyCleanupKey, false)
     private val records = loadRecords()
     private var activeTrialNumber = preferences.getInt(activeTrialKey, NO_ACTIVE_TRIAL)
 
     init {
         persist()
+        if (cleanupLegacyCsvs) cleanupLegacyCsvFiles()
         Log.i(TAG, "Experiment CSV: ${csv.baseFile.absolutePath}")
     }
 
-    @Synchronized
     @Throws(IOException::class)
     fun handleCommand(command: String, targetObject: String = "NA"): Boolean {
-        val normalized = command.trim().uppercase(Locale.ROOT)
-        if (normalized.length != 1) return false
+        synchronized(ExperimentSession.stateLock) {
+            val normalized = command.trim().uppercase(Locale.ROOT)
+            if (normalized.length != 1) return false
 
-        when (normalized[0]) {
-            'S' -> startTrial(targetObject)
-            'R' -> recordRecoverySuccess()
-            'T' -> incrementWrongTargetCount()
-            'O' -> incrementOvershootCount()
-            'Y' -> endTrial("success")
-            'N' -> endTrial("participant_failure")
-            'F' -> endTrial("system_failure")
-            'C' -> closeSession()
-            else -> return false
+            when (normalized[0]) {
+                'S' -> startTrial(targetObject)
+                'R' -> recordRecoverySuccess()
+                'T' -> incrementWrongTargetCount()
+                'O' -> incrementOvershootCount()
+                'Y' -> endTrial("success")
+                'N' -> endTrial("participant_failure")
+                'F' -> endTrial("system_failure")
+                'C' -> closeSession()
+                else -> return false
+            }
+            return true
         }
-        return true
     }
 
     private fun startTrial(targetObject: String) {
@@ -65,6 +69,7 @@ class ExperimentTrialLogger private constructor(
             return
         }
 
+        val condition = ExperimentSession.current(appContext).condition ?: 0
         val record = TrialRecord(
             participantId = participantId,
             condition = condition,
@@ -110,7 +115,6 @@ class ExperimentTrialLogger private constructor(
     }
 
     private fun closeSession() {
-        activeTrialNumber = NO_ACTIVE_TRIAL
         persist()
         Log.i(TAG, "Experiment session saved and closed")
     }
@@ -123,19 +127,83 @@ class ExperimentTrialLogger private constructor(
         records.lastOrNull { it.trialNumber == activeTrialNumber }
 
     private fun loadRecords(): MutableList<TrialRecord> {
-        val encoded = preferences.getString(storageKey, null) ?: return mutableListOf()
+        preferences.getString(storageKey, null)?.let { return decodeRecords(it) }
+
+        val legacyRecords = (0..2).flatMap { condition ->
+            val encoded = preferences.getString("trials_${participantId}_$condition", null)
+                ?: return@flatMap emptyList()
+            decodeRecords(encoded)
+        }
+        if (legacyRecords.isEmpty()) return mutableListOf()
+
+        val orderedRecords = legacyRecords.sortedWith(
+            compareBy<TrialRecord>({ it.trialStartTime }, { it.condition }, { it.trialNumber })
+        )
+        val migratedRecords = orderedRecords.mapIndexed { index, record ->
+            record.copy(trialNumber = index + 1)
+        }.toMutableList()
+        val activeLegacyTrial = (0..2).mapNotNull { condition ->
+            val trialNumber = preferences.getInt(
+                "active_trial_${participantId}_$condition",
+                NO_ACTIVE_TRIAL
+            )
+            orderedRecords.firstOrNull {
+                it.condition == condition && it.trialNumber == trialNumber
+            }
+        }.maxByOrNull { it.trialStartTime }
+        val activeNumber = activeLegacyTrial?.let {
+            orderedRecords.indexOf(it) + 1
+        } ?: NO_ACTIVE_TRIAL
+
+        cleanupLegacyCsvs = true
+        val editor = preferences.edit()
+            .putString(storageKey, encodeRecords(migratedRecords))
+            .putInt(activeTrialKey, activeNumber)
+            .putBoolean(legacyCleanupKey, true)
+        (0..2).forEach { condition ->
+            editor.putInt("active_trial_${participantId}_$condition", NO_ACTIVE_TRIAL)
+        }
+        if (!editor.commit()) {
+            throw IllegalStateException("Could not migrate experiment trial records")
+        }
+        return migratedRecords
+    }
+
+    private fun decodeRecords(encoded: String): MutableList<TrialRecord> {
         val rows = JSONArray(encoded)
         return MutableList(rows.length()) { index ->
             TrialRecord.fromJson(rows.getJSONObject(index))
         }
     }
 
+    private fun encodeRecords(trialRecords: List<TrialRecord>): String =
+        JSONArray().apply {
+            trialRecords.forEach { put(it.toJson()) }
+        }.toString()
+
+    private fun cleanupLegacyCsvFiles() {
+        val allDeleted = (0..2).all { condition ->
+            val legacyFile = File(
+                logDirectory,
+                "participant_${fileSafe(participantId)}_condition_$condition.csv"
+            )
+            !legacyFile.exists() || legacyFile.delete()
+        }
+        if (!allDeleted) {
+            Log.e(TAG, "Could not remove all legacy condition CSVs for participant $participantId")
+            return
+        }
+        if (preferences.edit().putBoolean(legacyCleanupKey, false).commit()) {
+            cleanupLegacyCsvs = false
+        } else {
+            Log.e(TAG, "Could not save legacy CSV migration state for participant $participantId")
+        }
+    }
+
     @Throws(IOException::class)
     private fun persist() {
         val editor = preferences.edit()
-            .putString(storageKey, JSONArray().apply {
-                records.forEach { put(it.toJson()) }
-            }.toString())
+            .putString(storageKey, encodeRecords(records))
             .putInt(activeTrialKey, activeTrialNumber)
         if (!editor.commit()) {
             throw IOException("Could not save experiment state")
@@ -232,8 +300,59 @@ class ExperimentTrialLogger private constructor(
             val session = ExperimentSession.current(context)
             if (session.mode != ExperimentSession.Mode.EXPERIMENT) return null
             val participantId = session.participantId ?: return null
-            val condition = session.condition ?: return null
-            return ExperimentTrialLogger(context.applicationContext, participantId, condition)
+            return ExperimentTrialLogger(context.applicationContext, participantId)
+        }
+
+        internal fun hasActiveTrial(context: Context, participantId: String): Boolean =
+            synchronized(ExperimentSession.stateLock) {
+                val preferences = context.getSharedPreferences(
+                    PREFERENCES_NAME,
+                    Context.MODE_PRIVATE
+                )
+                val activeTrialNumber = preferences.getInt(
+                    "active_trial_$participantId",
+                    NO_ACTIVE_TRIAL
+                )
+                activeTrialNumber != NO_ACTIVE_TRIAL ||
+                    (0..2).any { condition ->
+                        preferences.getInt(
+                            "active_trial_${participantId}_$condition",
+                            NO_ACTIVE_TRIAL
+                        ) != NO_ACTIVE_TRIAL
+                    }
+            }
+
+        internal fun activeTrialCondition(context: Context, participantId: String): Int? =
+            synchronized(ExperimentSession.stateLock) {
+                val preferences = context.getSharedPreferences(
+                    PREFERENCES_NAME,
+                    Context.MODE_PRIVATE
+                )
+                val activeTrialNumber = preferences.getInt(
+                    "active_trial_$participantId",
+                    NO_ACTIVE_TRIAL
+                )
+                if (activeTrialNumber != NO_ACTIVE_TRIAL) {
+                    val records = preferences.getString("trials_$participantId", null)
+                        ?.let(::decodeStoredRecords)
+                    return@synchronized records?.firstOrNull {
+                        it.trialNumber == activeTrialNumber
+                    }?.condition
+                }
+
+                (0..2).firstOrNull { condition ->
+                    preferences.getInt(
+                        "active_trial_${participantId}_$condition",
+                        NO_ACTIVE_TRIAL
+                    ) != NO_ACTIVE_TRIAL
+                }
+            }
+
+        private fun decodeStoredRecords(encoded: String): List<TrialRecord> {
+            val rows = JSONArray(encoded)
+            return List(rows.length()) { index ->
+                TrialRecord.fromJson(rows.getJSONObject(index))
+            }
         }
 
         private fun timestamp(): String {

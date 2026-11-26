@@ -18,9 +18,11 @@
     <string name="condition_0">Condition 0</string>
     <string name="condition_1">Condition 1</string>
     <string name="condition_2">Condition 2</string>
+    <string name="experiment_condition_description">Applies to recovery behavior and future trials.</string>
+    <string name="condition_locked_during_trial">Condition is locked until the active trial ends.</string>
+    <string name="condition_change_failed">Could not change condition while a trial is active.</string>
     <string name="start_experiment">Start Experiment</string>
     <string name="participant_id_required">Enter a participant ID</string>
-    <string name="condition_required">Select a condition</string>
 
     <!-- BLUETOOTH CONNECTION -->
     <string name="connect_bracelet">Connect Bracelet</string>

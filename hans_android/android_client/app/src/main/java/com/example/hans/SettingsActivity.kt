@@ -3,8 +3,12 @@ package com.example.hans
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
+import android.widget.RadioGroup
 import android.widget.RelativeLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -12,10 +16,31 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
+    private lateinit var experimentConditionCard: View
+    private lateinit var conditionGroup: RadioGroup
+    private lateinit var conditionStatus: TextView
+    private var bindingCondition = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+
+        experimentConditionCard = findViewById(R.id.cardExperimentCondition)
+        conditionGroup = findViewById(R.id.experimentConditionGroup)
+        conditionStatus = findViewById(R.id.experimentConditionStatus)
+        conditionGroup.setOnCheckedChangeListener { _, checkedId ->
+            if (bindingCondition) return@setOnCheckedChangeListener
+            val selectedCondition = when (checkedId) {
+                R.id.experimentCondition0 -> 0
+                R.id.experimentCondition1 -> 1
+                R.id.experimentCondition2 -> 2
+                else -> return@setOnCheckedChangeListener
+            }
+            if (!ExperimentSession.setCondition(applicationContext, selectedCondition)) {
+                Toast.makeText(this, R.string.condition_change_failed, Toast.LENGTH_SHORT).show()
+            }
+            refreshExperimentConditionSelector()
+        }
 
         bottomNav = findViewById(R.id.bottomNavigation)
         bottomNav.selectedItemId = R.id.menu_setting
@@ -72,6 +97,45 @@ class SettingsActivity : AppCompatActivity() {
         switchPhoneVib?.setOnCheckedChangeListener { _, isChecked ->
             settingsPrefs.edit().putBoolean("USE_PHONE_HAPTICS", isChecked).apply()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshExperimentConditionSelector()
+    }
+
+    private fun refreshExperimentConditionSelector() {
+        val session = ExperimentSession.current(this)
+        if (session.mode != ExperimentSession.Mode.EXPERIMENT) {
+            experimentConditionCard.visibility = View.GONE
+            return
+        }
+
+        experimentConditionCard.visibility = View.VISIBLE
+        bindingCondition = true
+        conditionGroup.check(
+            when (session.condition ?: 0) {
+                1 -> R.id.experimentCondition1
+                2 -> R.id.experimentCondition2
+                else -> R.id.experimentCondition0
+            }
+        )
+        bindingCondition = false
+
+        val trialActive = session.participantId?.let {
+            ExperimentTrialLogger.hasActiveTrial(this, it)
+        } ?: false
+        conditionGroup.isEnabled = !trialActive
+        for (index in 0 until conditionGroup.childCount) {
+            conditionGroup.getChildAt(index).isEnabled = !trialActive
+        }
+        conditionStatus.setText(
+            if (trialActive) {
+                R.string.condition_locked_during_trial
+            } else {
+                R.string.experiment_condition_description
+            }
+        )
     }
 
     private fun updateBottomNavBackground(page: Int) {
