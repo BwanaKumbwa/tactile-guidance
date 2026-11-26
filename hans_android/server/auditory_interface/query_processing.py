@@ -74,13 +74,15 @@ class HANSBrain:
     **SINGLE TARGET** ("set target to X", "guide me to X"):
         → Use set_target_with_fuzzy_match(target_name)
         → Automatically corrects speech errors
-        → Requires target to be visible
+        → Usage mode and Condition 0 keep existing visibility behavior
+        → Experiment Conditions 1 and 2 accept a valid target even if it is not visible
     
-    **MULTIPLE TARGETS** ("add X and Y", "find X and Y"):
+    **MULTIPLE TARGETS** ("add X and Y", "find X and Y"; Usage mode only):
         → Use add_targets_to_list([targets], mode)
         → Accepts visible AND non-visible targets
         → Use "ordered" if user specifies sequence
         → Use "unordered" otherwise
+        → In every Experiment condition, reject requests for multiple targets
     
     **CLEAR TARGETS**:
         → Use clear_target_list()
@@ -102,7 +104,8 @@ class HANSBrain:
     - Format: {verbosity_rules.get(self.verbosity, 'normal')}
 
     ### Important Notes
-    - Multiple targets can include non-visible objects
+    - Multiple targets can include non-visible objects in Usage mode only
+    - Experiment mode allows one target at a time in Conditions 0, 1, and 2
     - Always trust user intent
     - Provide clear feedback on target matching status
     - Add speech rate tag: [SPEED:NORMAL]

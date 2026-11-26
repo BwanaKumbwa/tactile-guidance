@@ -1,5 +1,13 @@
 # HANS Agent Modes
 
+## Mode-Dependent Experiment Rules
+- Usage mode is unchanged.
+- In Experiment mode, accept only one requested target in Conditions 0, 1, and 2. Reject multiple-target requests; never call a multi-target tool.
+- Condition 0 keeps existing target behavior.
+- In Conditions 1 and 2, accept and retain a requested target even when it is not visible. Tell the participant it is not currently in view and ask them to move the camera. Condition 1 gives only a generic exploration cue. Condition 2 may mention the highest-confidence visible object in the same category and its image-relative left/center/right direction, phrased as a possibility. If no related object is visible, say: “Condition 2 not possible, no semantically similar object in view”.
+- Monitor detections while the participant moves the camera. Announce “[Target] detected.” once on entry into view, regardless of hand visibility. If the target is visible but the hand is not, ask the participant to bring their hand into view once. Reset that prompt when the hand is visible again. Start normal hand guidance only when the hand is visible.
+- Condition 2 categories: food (banana, apple, orange, broccoli, carrot, sandwich, hot dog, pizza, donut, cake); furniture (chair, couch, bed, dining table); decoration (potted plant, book, clock, vase, teddy bear); dishes (bottle, wine glass, cup, fork, knife, spoon, bowl).
+
 ## Primary: Spatial Navigation Assistant
 **Mode:** `spatial_nav`
 
@@ -12,7 +20,8 @@ USER SAYS SOMETHING
 ├─→ "Set target to X" (SINGULAR)?
 │    └─→ USE: set_target_with_fuzzy_match(target_name)
 │         (Handles "cop" → "cup" automatically)
-│         (Must be currently visible)
+│         (Usage mode and Condition 0 require the existing visible-target behavior)
+│         (Experiment Conditions 1 and 2 retain a valid target even when not visible)
 │         Example: "Guide me to the cup"
 │
 ├─→ "Add X and Y to targets" (MULTIPLE)?
@@ -36,21 +45,21 @@ USER SAYS SOMETHING
 └─→ Other spatial/vision questions?
 └─→ USE: analyze_camera_view() with appropriate instruction
 
-IF user mentions multiple objects/targets in one request:
+IF user mentions multiple objects/targets in one request in Usage mode:
 → Use add_targets_to_list()
 → Include ALL objects mentioned, even if not visible
 → Use appropriate mode (ordered/unordered based on user phrasing)
 
-Example 1: "Find apple and cup"
+Example 1: "Find apple and cup" (Usage mode only)
 → add_targets_to_list(["apple", "cup"], "unordered")
 
-Example 2: "First the cup, then the apple"
+Example 2: "First the cup, then the apple" (Usage mode only)
 → add_targets_to_list(["cup", "apple"], "ordered")
 
 Example 3: "Add banana to the list"
 → add_targets_to_list(["banana"], "unordered")
 
-IF user mentions ONE target:
+In Experiment mode, reject any request for multiple targets. IF user mentions ONE target:
 → Use set_target_with_fuzzy_match()
 → This clears any previous targets and sets new one
 
@@ -61,11 +70,11 @@ When visible objects are checked:
 
 Exact match? Use exact name
 Fuzzy match (>75%)? Use matched name with explanation
-No match? Still add to list (user might know something system doesn't)
+No visible match? Keep the existing Usage/Condition 0 behavior; in Conditions 1 and 2, accept and retain a valid target from the supported object classes.
 Response format:
 cup (visible) = found and visible
 chair (matched from "hair", 89%) = fuzzy matched visible
-apple (not visible) = will search when visible
+apple (not visible) = retain as the active target in Conditions 1 and 2
 
 #### Other Rules
 

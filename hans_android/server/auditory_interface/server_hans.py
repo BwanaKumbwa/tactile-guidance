@@ -27,6 +27,14 @@ CUSTOM_API_URL = f"{API_URL.rstrip('/')}/v1/chat/completions"
 # The internal URL of your FastAPI server
 FASTAPI_URL = "http://localhost:8000/internal"
 
+def _get_internal_state() -> dict:
+    response = requests.get(f"{FASTAPI_URL}/state", timeout=5)
+    response.raise_for_status()
+    return response.json()
+
+def _is_experiment_mode() -> bool:
+    return _get_internal_state().get("mode") == "EXPERIMENT"
+
 def call_custom_vision_api(messages: list, max_tokens: int = 100):
     """Helper to route vision requests through the University Gateway."""
     if not API_KEY:
@@ -150,6 +158,34 @@ def set_target_with_fuzzy_match(target_name: str) -> str:
     Finds the best match from visible objects.
     """
     try:
+        state = _get_internal_state()
+        if state.get("mode") == "EXPERIMENT" and state.get("condition") in (1, 2):
+            available_classes = state.get("available_classes", [])
+            target_lower = target_name.lower().strip()
+            best_match = None
+            best_score = 0.0
+            for class_name in available_classes:
+                similarity = SequenceMatcher(None, target_lower, class_name.lower()).ratio()
+                if class_name.lower() == target_lower:
+                    best_match, best_score = class_name, 1.0
+                    break
+                if similarity > best_score and similarity > 0.70:
+                    best_match, best_score = class_name, similarity
+            if best_match is not None:
+                response = requests.post(
+                    f"{FASTAPI_URL}/command",
+                    json={
+                        "instruction": "set_target_list",
+                        "value": json.dumps({"targets": [best_match], "mode": "unordered"})
+                    },
+                    timeout=5,
+                )
+                response.raise_for_status()
+                result = response.json()
+                if result.get("status") == "error":
+                    return result.get("message", "Could not set target.")
+                return f"Target selected: {best_match}."
+
         # First, try fuzzy matching
         match_result = find_similar_target(target_name)
         match_data = json.loads(match_result)
@@ -189,8 +225,18 @@ def set_target_with_fuzzy_match(target_name: str) -> str:
 @mcp.tool()
 def set_target_list(targets: list[str], mode: str) -> str:
     """Set a list of targets (ordered/unordered)."""
+    if _is_experiment_mode() and len(targets) > 1:
+        return "Experiment mode supports one target at a time. Please request one object."
     data = {"targets": targets, "mode": mode}
-    requests.post(f"{FASTAPI_URL}/command", json={"instruction": "set_target_list", "value": json.dumps(data)})
+    response = requests.post(
+        f"{FASTAPI_URL}/command",
+        json={"instruction": "set_target_list", "value": json.dumps(data)},
+        timeout=5,
+    )
+    response.raise_for_status()
+    result = response.json()
+    if result.get("status") == "error":
+        return result.get("message", "Could not set target list.")
     return f"Target list updated to {mode} mode with targets: {targets}"
 
 @mcp.tool()
@@ -207,8 +253,10 @@ def add_targets_to_list(target_names: list[str], mode: str = "unordered") -> str
     Returns: Confirmation with validated targets or list of available classes
     """
     try:
+        if _is_experiment_mode() and len(target_names) > 1:
+            return "Experiment mode supports one target at a time. Please request one object."
         # Get available classes from COCO
-        state = requests.get(f"{FASTAPI_URL}/state").json()
+        state = _get_internal_state()
         available_classes = state.get("available_classes", [])  # All COCO classes
         visible_objects = state.get("visible_objects", [])
         visible_names = [obj['name'] for obj in visible_objects]
@@ -265,13 +313,18 @@ def add_targets_to_list(target_names: list[str], mode: str = "unordered") -> str
         processed_targets = list(dict.fromkeys(processed_targets))
         
         # Set the validated target list
-        requests.post(
+        response = requests.post(
             f"{FASTAPI_URL}/command",
             json={
                 "instruction": "set_target_list",
                 "value": json.dumps({"targets": processed_targets, "mode": mode})
-            }
+            },
+            timeout=5,
         )
+        response.raise_for_status()
+        result = response.json()
+        if result.get("status") == "error":
+            return result.get("message", "Could not set target list.")
         
         # Build response
         response = f"Target list set to {mode} mode:\n"

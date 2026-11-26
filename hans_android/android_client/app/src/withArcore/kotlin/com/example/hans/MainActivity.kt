@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
 
     // On-Device AI Brain (Direct LLM Client)
     private var localBrain: LocalHansBrain? = null
+    private val experimentGuidanceMonitor = ExperimentGuidanceMonitor()
     private val experimentCommandControls by lazy {
         ExperimentCommandControls(this) { localBrain?.activeTarget ?: "NA" }
     }
@@ -296,6 +297,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     tvStatus.text = "Status: Target completed"
                     tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "GRASP_DONE")
                 }
+            },
+            onTargetSelected = { target, condition, visibleObjects ->
+                experimentGuidanceMonitor.selectTarget(target, condition, visibleObjects)
             }
         )
     }
@@ -516,6 +520,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     // 4b. Persistent Open-Vocabulary Tracking (Hands-on Occlusion Memory)
                     val trackedDetections = openVocabTracker.processFrame(rawTracked)
                     localBrain?.latestDetections = trackedDetections
+
+                    val experiment = ExperimentSession.current(this)
+                    val guidanceMessages = experimentGuidanceMonitor.update(
+                        activeTarget = localBrain?.activeTarget ?: "none",
+                        activeCondition = if (experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
+                            experiment.condition ?: -1
+                        } else {
+                            -1
+                        },
+                        visibleObjects = trackedDetections.map { detection ->
+                            ExperimentGuidanceMonitor.VisibleObject(
+                                label = detection.label,
+                                confidence = detection.confidence,
+                                centerX = detection.boundingBox.centerX(),
+                                isHand = detection.classId >= 80
+                            )
+                        }
+                    )
+                    if (guidanceMessages.isNotEmpty()) {
+                        runOnUiThread {
+                            val message = guidanceMessages.joinToString(" ")
+                            tvAiResponse.text = "AI: $message"
+                            if (::tts.isInitialized) {
+                                tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "EXPERIMENT_GUIDANCE")
+                            }
+                        }
+                    }
 
                     // 5. Local Haptic Navigation
                     val activeTarget = localBrain?.activeTarget ?: "none"

@@ -86,6 +86,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val Intensity_Prefs = "FullIntensityPrefs"
 
     private val Pattern_Prefs = "PatternPrefs"
+    private val experimentGuidanceMonitor = ExperimentGuidanceMonitor()
+    @Volatile private var activeExperimentTarget = "none"
+    @Volatile private var activeExperimentCondition = -1
+    @Volatile private var latestExperimentObjects = emptyList<ExperimentGuidanceMonitor.VisibleObject>()
     private val experimentCommandControls by lazy {
         ExperimentCommandControls(this) { "NA" }
     }
@@ -376,9 +380,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     // CASE A: Bounding Boxes (JSON Array)
                     if (text.startsWith("[")) {
                         val jsonArray = JSONArray(text)
+                        val visibleObjects = (0 until jsonArray.length()).mapNotNull { index ->
+                            val item = jsonArray.optJSONObject(index) ?: return@mapNotNull null
+                            val label = item.optString("label")
+                            if (label.isBlank()) return@mapNotNull null
+                            ExperimentGuidanceMonitor.VisibleObject(
+                                label = label,
+                                confidence = item.optDouble("confidence", 0.0).toFloat(),
+                                centerX = item.optDouble("x", 0.5).toFloat(),
+                                isHand = item.optBoolean("is_hand", label.contains("hand", ignoreCase = true))
+                            )
+                        }
+                        latestExperimentObjects = visibleObjects
                         runOnUiThread {
                             overlayView.setDetections(jsonArray)
                             if (viewFinder.alpha < 1f) viewFinder.alpha = 1f
+                            announceExperimentGuidance(visibleObjects)
                         }
                     }
 
@@ -635,8 +652,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun sendToBackend(text: String) {
+        val experiment = ExperimentSession.current(this)
         val json = JSONObject()
         json.put("text", text)
+        json.put("experiment_mode", experiment.mode.name)
+        json.put("condition", experiment.condition ?: -1)
 
         json.put("bracelet_connected", braceletManager.isConnected())
         json.put("belt_connected", beltManager.isConnected())
@@ -657,6 +677,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     try {
                         val jsonRes = JSONObject(responseData)
                         var answer = jsonRes.optString("answer", "Done")
+                        val reportedTarget = jsonRes.optString("active_target", activeExperimentTarget)
+                        runOnUiThread {
+                            val session = ExperimentSession.current(this@MainActivity)
+                            val condition = if (session.mode == ExperimentSession.Mode.EXPERIMENT) {
+                                session.condition ?: -1
+                            } else {
+                                -1
+                            }
+                            val selectionChanged = reportedTarget != activeExperimentTarget ||
+                                condition != activeExperimentCondition
+                            activeExperimentTarget = reportedTarget
+                            activeExperimentCondition = condition
+                            if (selectionChanged && reportedTarget.isNotBlank() && reportedTarget != "none") {
+                                experimentGuidanceMonitor.selectTarget(
+                                    reportedTarget,
+                                    condition,
+                                    latestExperimentObjects
+                                )
+                            }
+                        }
 
                         if (answer.contains("[SPEED:SLOW]")) {
                             tts.setSpeechRate(0.5f) // Half speed
@@ -708,6 +748,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }
         })
+    }
+
+    private fun announceExperimentGuidance(
+        visibleObjects: List<ExperimentGuidanceMonitor.VisibleObject>
+    ) {
+        val session = ExperimentSession.current(this)
+        val messages = experimentGuidanceMonitor.update(
+            activeTarget = activeExperimentTarget,
+            activeCondition = if (session.mode == ExperimentSession.Mode.EXPERIMENT) {
+                session.condition ?: -1
+            } else {
+                -1
+            },
+            visibleObjects = visibleObjects
+        )
+        if (messages.isEmpty() || !::tts.isInitialized) return
+
+        val message = messages.joinToString(" ")
+        tvAiResponse.text = "AI: $message"
+        tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "EXPERIMENT_GUIDANCE")
     }
 
     // =================================================================

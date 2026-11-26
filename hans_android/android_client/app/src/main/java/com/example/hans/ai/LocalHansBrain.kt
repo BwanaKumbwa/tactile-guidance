@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Base64
 import android.util.Log
+import com.example.hans.ExperimentGuidanceMonitor
+import com.example.hans.ExperimentSession
 import com.example.hans.ml.tracker.TrackedDetection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,10 +32,13 @@ class LocalHansBrain(
     private val wideImageProvider: (suspend () -> Bitmap?)? = null,
     private val openVocabTargetSetter: ((String, RectF) -> Unit)? = null,
     private val diagnosticListener: ((String) -> Unit)? = null,
-    private val onGraspConfirmed: ((String) -> Unit)? = null  // <-- Added callback
+    private val onGraspConfirmed: ((String) -> Unit)? = null,
+    private val onTargetSelected: ((String, Int, List<ExperimentGuidanceMonitor.VisibleObject>) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "LocalHansBrain"
+        private const val MULTIPLE_TARGETS_NOT_ALLOWED =
+            "Experiment mode supports one target at a time. Please request one object."
     }
 
     private val client = OkHttpClient.Builder()
@@ -94,6 +99,12 @@ class LocalHansBrain(
 
     suspend fun processUserSpeech(userText: String): String = withContext(Dispatchers.IO) {
         val lowerText = userText.lowercase().trim()
+        val experiment = ExperimentSession.current(context)
+        if (experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
+            containsMultipleTargetRequest(lowerText)
+        ) {
+            return@withContext MULTIPLE_TARGETS_NOT_ALLOWED
+        }
 
         if (lowerText.contains("look around") || lowerText.contains("describe the room") || lowerText.contains("describe surroundings")) {
             return@withContext performMultimodalSceneDescription()
@@ -138,7 +149,14 @@ class LocalHansBrain(
             }
 
             conversationHistory.put(message)
+            val targetToolCalls = (0 until toolCalls.length()).count {
+                toolCalls.getJSONObject(it).optJSONObject("function")?.optString("name") == "set_target"
+            }
+            if (experiment.mode == ExperimentSession.Mode.EXPERIMENT && targetToolCalls > 1) {
+                return@withContext MULTIPLE_TARGETS_NOT_ALLOWED
+            }
 
+            var experimentTargetSelected = false
             for (i in 0 until toolCalls.length()) {
                 val call = toolCalls.getJSONObject(i)
                 val callId = call.getString("id")
@@ -147,6 +165,18 @@ class LocalHansBrain(
                 val args = JSONObject(function.optString("arguments", "{}"))
 
                 val toolResult = executeLocalTool(name, args)
+                if (
+                    name == "set_target" &&
+                    activeTarget != "none" &&
+                    (toolResult.startsWith("Target ") || toolResult.startsWith("Found your "))
+                ) {
+                    experimentTargetSelected = experiment.mode == ExperimentSession.Mode.EXPERIMENT
+                    onTargetSelected?.invoke(
+                        activeTarget,
+                        experiment.condition ?: -1,
+                        visibleExperimentObjects()
+                    )
+                }
                 Log.d(TAG, "Tool '$name' executed -> $toolResult")
 
                 conversationHistory.put(JSONObject().apply {
@@ -154,6 +184,10 @@ class LocalHansBrain(
                     put("tool_call_id", callId)
                     put("content", toolResult)
                 })
+            }
+
+            if (experimentTargetSelected && experiment.condition in setOf(1, 2)) {
+                return@withContext handleTargetNotVisible(experiment.condition!!)
             }
 
             val finalJson = callLlmEndpoint()
@@ -183,6 +217,17 @@ class LocalHansBrain(
     }
 
     private suspend fun performOpenVocabularyGrounding(itemName: String): String {
+        val experiment = ExperimentSession.current(context)
+        val recoveryCondition = experiment.condition?.takeIf {
+            experiment.mode == ExperimentSession.Mode.EXPERIMENT && it in setOf(1, 2)
+        }
+        if (recoveryCondition != null) {
+            activeTarget = itemName
+            targetList.clear()
+            targetList.add(itemName)
+            onTargetSelected?.invoke(itemName, recoveryCondition, visibleExperimentObjects())
+        }
+
         diagnosticListener?.invoke("Searching for $itemName...")
         val snapshot = wideImageProvider?.invoke() ?: return "Camera snapshot unavailable to search for $itemName."
         val base64 = bitmapToBase64(snapshot)
@@ -214,6 +259,20 @@ class LocalHansBrain(
                     targetList.add(itemName)
 
                     openVocabTargetSetter?.invoke(itemName, targetRect)
+                    if (recoveryCondition != null) {
+                        val displayTarget = itemName.replaceFirstChar { it.uppercase() }
+                        val detectedObjects = visibleExperimentObjects() + ExperimentGuidanceMonitor.VisibleObject(
+                            label = itemName,
+                            confidence = 1f,
+                            centerX = targetRect.centerX(),
+                        )
+                        onTargetSelected?.invoke(itemName, recoveryCondition, detectedObjects)
+                        return if (detectedObjects.none { it.isHand }) {
+                            "$displayTarget detected. Please bring your hand into view to begin guidance."
+                        } else {
+                            "$displayTarget detected."
+                        }
+                    }
                     return "Found your $itemName. Guiding you towards it."
                 }
             }
@@ -221,7 +280,11 @@ class LocalHansBrain(
             Log.w(TAG, "Failed parsing open-vocabulary bounding box: ${e.message}")
         }
 
-        return "I scanned the room, but I cannot see the $itemName right now."
+        return if (recoveryCondition != null) {
+            handleTargetNotVisible(recoveryCondition)
+        } else {
+            "I scanned the room, but I cannot see the $itemName right now."
+        }
     }
 
     private suspend fun executeLocalTool(name: String, args: JSONObject): String {
@@ -235,7 +298,13 @@ class LocalHansBrain(
                     targetList.clear()
                     targetList.add(matched)
                     listMode = "unordered"
-                    "Target successfully set to $matched."
+                    if (ExperimentSession.current(context).mode == ExperimentSession.Mode.EXPERIMENT &&
+                        ExperimentSession.current(context).condition in setOf(1, 2)
+                    ) {
+                        "Target selected: $matched."
+                    } else {
+                        "Target successfully set to $matched."
+                    }
                 } else {
                     performOpenVocabularyGrounding(requested)
                 }
@@ -283,6 +352,36 @@ class LocalHansBrain(
 
             else -> "Tool $name completed."
         }
+    }
+
+    fun handleTargetNotVisible(condition: Int): String =
+        ExperimentGuidanceMonitor().handleTargetNotVisible(
+            selectedCondition = condition,
+            selectedTarget = activeTarget,
+            visibleObjects = visibleExperimentObjects()
+        )
+
+    private fun visibleExperimentObjects(): List<ExperimentGuidanceMonitor.VisibleObject> =
+        latestDetections.map { detection ->
+            ExperimentGuidanceMonitor.VisibleObject(
+                label = detection.label,
+                confidence = detection.confidence,
+                centerX = detection.boundingBox.centerX(),
+                isHand = detection.classId >= 80
+            )
+        }
+
+    private fun containsMultipleTargetRequest(text: String): Boolean {
+        if (!Regex("""\b(find|locate|guide|bring|grab|set target|add|look for|search for|where is|where are|i need|navigate|take me to|track)\b""")
+                .containsMatchIn(text)
+        ) {
+            return false
+        }
+        val requestedObjects = validTargetClasses.filter { name ->
+            Regex("""\b${Regex.escape(name)}\b""").containsMatchIn(text)
+        }
+        return requestedObjects.size > 1 &&
+            Regex("""\b(and|or|then|both)\b|,""").containsMatchIn(text)
     }
 
     private fun matchValidTarget(input: String): String? {

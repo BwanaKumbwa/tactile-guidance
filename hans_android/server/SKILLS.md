@@ -1,5 +1,13 @@
 # HANS Skills & Tools
 
+## Experiment Mode
+- Usage mode keeps its existing behavior.
+- Experiment mode accepts only one target per request in Conditions 0, 1, and 2. Reject requests for multiple targets; do not call a multi-target tool.
+- Condition 0 keeps existing target guidance. Conditions 1 and 2 retain a requested target even when it is not visible.
+- When a Condition 1/2 target is absent, say it is not in the field of view and ask the participant to move the camera. Condition 1 gives no object-based direction. Condition 2 uses the highest-confidence visible object in the same category, if any, and describes its image-relative left/center/right direction as a possible nearby reference. If there is no related visible object, say: “Condition 2 not possible, no semantically similar object in view”.
+- Monitor detections while the participant moves the camera. Announce “[Target] detected.” once on each transition into visibility, regardless of hand visibility. If the target is visible but the hand is not, ask the participant to bring their hand into view once; reset that prompt when the hand reappears. Start normal hand guidance only when the hand is visible.
+- Category groups: food (banana, apple, orange, broccoli, carrot, sandwich, hot dog, pizza, donut, cake); furniture (chair, couch, bed, dining table); decoration (potted plant, book, clock, vase, teddy bear); dishes (bottle, wine glass, cup, fork, knife, spoon, bowl).
+
 ## Target Management
 
 ### `set_target_with_fuzzy_match(target_name: str)` [SINGLE TARGET]
@@ -8,7 +16,8 @@
 - User says "Set target to X" (singular)
 - User wants to find/navigate to ONE object
 - Handles "cop" → "cup" automatically
-- ONLY works if target is currently visible
+- In Usage mode and Condition 0, use the existing visibility behavior
+- In Conditions 1 and 2, accept a valid target even when it is not currently visible
 **Example:**
 - User: "Guide me to the cup"
 - → Calls `set_target_with_fuzzy_match("cup")`
@@ -17,13 +26,14 @@
 ### `add_targets_to_list(target_names: list, mode: str)` [MULTIPLE TARGETS]
 **Purpose:** Add MULTIPLE targets to the list (even if not currently visible)
 **When to use:**
-- User says "Add X and Y to the target list"
+- Usage mode only: user says "Add X and Y to the target list"
 - User wants to grasp multiple objects
 - User wants ordered/unordered search sequence
 - Targets don't need to be currently visible
 **Modes:**
 - `"ordered"` - Visit targets in the order specified
 - `"unordered"` - Visit targets in any order (more flexible)
+**Experiment mode:** Never use for participant requests; all experiment conditions allow only one target.
 **Example:**
 - User: "Add apple and cup to the target list in any order"
 - → Calls `add_targets_to_list(["apple", "cup"], "unordered")`

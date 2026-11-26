@@ -29,6 +29,11 @@ from feedback_devices import BeltAdapter, BraceletAdapter
 from feedback_devices import VirtualBeltController
 import master 
 from query_processing import HANSBrain
+from experiment_guidance import (
+    MULTIPLE_TARGETS_MESSAGE,
+    handleTargetNotVisible,
+    is_multiple_target_request,
+)
 from mcp.client.stdio import stdio_client
 from mcp import ClientSession
 from mcp_config import get_server_parameters, convert_mcp_to_openai_tools
@@ -121,13 +126,18 @@ class SharedState:
         self._preferences = {"speech_speed": "normal", "verbosity": "normal"}
         self._target_list = []
         self._list_mode = "ordered"
+        self._target_revision = 0
         self._memory_existed = False
         self._world_map = {}
 
     def set_target(self, target: str):
-        with self._lock: self._current_target = target
+        with self._lock:
+            self._current_target = target
+            self._target_revision += 1
     def get_target(self):
         with self._lock: return self._current_target
+    def get_target_revision(self):
+        with self._lock: return self._target_revision
     def set_visible_objects(self, objects: list):
         with self._lock: self._visible_objects = list(objects)
     def get_visible_objects(self):
@@ -166,6 +176,33 @@ class SharedState:
             return dict(self._world_map)
 
 shared_state = SharedState()
+_experiment_session_lock = threading.Lock()
+_experiment_session = {"mode": "USAGE", "condition": None}
+
+
+def set_experiment_session(mode: str, condition):
+    normalized_mode = "EXPERIMENT" if str(mode).upper() == "EXPERIMENT" else "USAGE"
+    normalized_condition = condition if condition in (0, 1, 2) else None
+    with _experiment_session_lock:
+        _experiment_session["mode"] = normalized_mode
+        _experiment_session["condition"] = normalized_condition
+
+def get_experiment_session():
+    with _experiment_session_lock:
+        return dict(_experiment_session)
+
+def _experiment_visible_objects():
+    visible_objects = []
+    for item in shared_state.get_visible_objects():
+        location = item.get("location", "").lower()
+        center_x = 0.0 if "left" in location else (1.0 if "right" in location else 0.5)
+        visible_objects.append({
+            "label": item.get("name", ""),
+            "confidence": float(item.get("confidence", 0.0)),
+            "center_x": center_x,
+            "is_hand": "hand" in item.get("name", "").lower(),
+        })
+    return visible_objects
 
 # Global queues and state
 result_queue = queue.Queue(maxsize=10)
@@ -296,6 +333,19 @@ def receive_internal_command(cmd: InternalCommand):
         shared_state.set_target("none")
         
     else:
+        if cmd.instruction == "set_target_list":
+            try:
+                target_data = json.loads(cmd.value)
+                targets = target_data.get("targets", [])
+            except (TypeError, ValueError, AttributeError):
+                return {"status": "error", "message": "Invalid target list."}
+            if not isinstance(targets, list) or not all(isinstance(target, str) for target in targets):
+                return {"status": "error", "message": "Invalid target list."}
+            experiment = get_experiment_session()
+            if experiment["mode"] == "EXPERIMENT" and len(targets) > 1:
+                return {"status": "error", "message": MULTIPLE_TARGETS_MESSAGE}
+            shared_state.set_target_list_state(targets, target_data.get("mode", "unordered"))
+            shared_state.set_target(targets[0] if targets else "none")
         # Standard commands (set_target, pause, etc)
         mcp_queue.put({"instruction": cmd.instruction, "value": cmd.value})
         if cmd.instruction == "set_target":
@@ -313,6 +363,7 @@ def get_internal_state():
         "available_classes": shared_state.get_available_classes(),
         "target_list": list_state["targets"],
         "list_mode": list_state["mode"],
+        **get_experiment_session(),
         "world_map": shared_state.get_world_map()
     }
 
@@ -596,6 +647,8 @@ class CommandRequest(BaseModel):
     belt_connected: bool = False
     vibration : VibrationRequest
     pattern: str = "VIB_PATTERN_SINGLE"
+    experiment_mode: str = "USAGE"
+    condition: int = -1
 
 MEMORY_FILE = Path("results") / "memory_participant_1.json"
 
@@ -677,6 +730,9 @@ async def update_preferences(req: CommandRequest):
 async def process_command(req: CommandRequest):
     print(f"\n🎤 User audio transcribed as: {req.text}")
 
+    set_experiment_session(req.experiment_mode, req.condition)
+    experiment = get_experiment_session()
+
     # Save hardware status to shared state so tools can read it
     shared_state.set_hardware_status(req.bracelet_connected, req.belt_connected)
 
@@ -703,6 +759,18 @@ async def process_command(req: CommandRequest):
         # Get preferences
         prefs = shared_state.get_preferences()
         current_verb = prefs.get('verbosity', 'normal')
+        target_revision_before_request = shared_state.get_target_revision()
+
+        if experiment["mode"] == "EXPERIMENT" and is_multiple_target_request(
+            req.text, shared_state.get_available_classes()
+        ):
+            answer = MULTIPLE_TARGETS_MESSAGE
+            answer += f" [SPEED:{prefs.get('speech_speed', 'normal').upper()}]"
+            mcp_queue.put({
+                "instruction": "log_interaction",
+                "value": json.dumps({"user_text": req.text, "ai_response": answer})
+            })
+            return {"answer": answer, "active_target": shared_state.get_target()}
 
         system_hint = (
             f"\n[System: Current settings -> Verbosity: {current_verb}. "
@@ -712,6 +780,23 @@ async def process_command(req: CommandRequest):
             "If the user asks to change speaking speed, append [SPEED:SLOW], [SPEED:NORMAL], or [SPEED:FAST]. "
             "If the user asks to change verbosity, append [VERBOSITY:LOW], [VERBOSITY:NORMAL], or [VERBOSITY:HIGH].]"
         )
+        if experiment["mode"] == "EXPERIMENT":
+            condition = experiment["condition"]
+            if condition == 0:
+                system_hint += (
+                    " Experiment mode Condition 0 is single-target only and otherwise keeps "
+                    "existing behavior."
+                )
+            elif condition in (1, 2):
+                system_hint += (
+                    f" Experiment mode Condition {condition} is single-target only. Retain the "
+                    "selected target when it is not visible. The participant moves the camera; "
+                    "do not claim the system independently searches. Condition 1 uses only a "
+                    "general exploration instruction. Condition 2 may use a visible related "
+                    "object as an uncertain reference, or say no semantically similar object "
+                    "is in view. Announce target detection once. Start guidance only when the "
+                    "hand is visible."
+                )
 
         # LLM processing
         answer = await brain.process_query(
@@ -719,6 +804,27 @@ async def process_command(req: CommandRequest):
             req.text + system_hint, 
             openai_tools_global
         )
+        target_selected_for_request = (
+            shared_state.get_target_revision() != target_revision_before_request
+        )
+        target_request = bool(re.search(
+            r"\b(find|locate|guide|bring|grab|set target|add|look for|search for|where is|where are|i need|navigate|take me to|track)\b",
+            req.text,
+            flags=re.IGNORECASE,
+        ))
+
+        if (
+            experiment["mode"] == "EXPERIMENT"
+            and experiment["condition"] in (1, 2)
+            and target_request
+            and target_selected_for_request
+            and shared_state.get_target() not in ("", "none")
+        ):
+            answer = handleTargetNotVisible(
+                experiment["condition"],
+                shared_state.get_target(),
+                _experiment_visible_objects(),
+            )
     
         speed_match = re.search(r'\[SPEED:(SLOW|NORMAL|FAST)\]', answer, re.IGNORECASE)
         verb_match = re.search(r'\[VERBOSITY:(LOW|NORMAL|HIGH)\]', answer, re.IGNORECASE)
@@ -755,7 +861,7 @@ async def process_command(req: CommandRequest):
         }
         mcp_queue.put({"instruction": "log_interaction", "value": json.dumps(log_data)})
 
-        return {"answer": answer}
+        return {"answer": answer, "active_target": shared_state.get_target()}
         
     except Exception as e:
         print(f"❌ LLM Processing Error: {e}")

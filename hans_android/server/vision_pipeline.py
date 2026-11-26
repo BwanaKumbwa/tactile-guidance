@@ -1077,7 +1077,9 @@ class VisionPipeline:
         img_h, img_w = img_shape[:2]
         boxes = [{'x': float(d[0]) / img_w, 'y': float(d[1]) / img_h,
                    'w': float(d[2]) / img_w, 'h': float(d[3]) / img_h,
-                   'label': self._master_label.get(int(d[5]), '?')}
+                   'label': self._master_label.get(int(d[5]), '?'),
+                   'confidence': float(d[6]),
+                   'is_hand': int(d[5]) >= self._index_add}
                  for d in outputs]
         try:
             self._result_queue.put_nowait(boxes)
