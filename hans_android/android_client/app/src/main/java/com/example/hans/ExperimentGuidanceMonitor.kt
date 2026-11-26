@@ -111,9 +111,8 @@ class ExperimentGuidanceMonitor {
                 val reference = findReferenceObject(selectedTarget, visibleObjects)
                     ?: return "Condition 2 not possible, no semantically similar object in view"
                 val direction = when {
-                    reference.centerX < 1f / 3f -> "left"
-                    reference.centerX > 2f / 3f -> "right"
-                    else -> "center"
+                    reference.centerX < 0.5f -> "left"
+                    else -> "right"
                 }
                 val startsWithVowel = reference.label.firstOrNull()
                     ?.lowercaseChar()

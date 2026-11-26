@@ -36,6 +36,11 @@ class ExperimentGuidanceTest(unittest.TestCase):
             "Condition 2 not possible, no semantically similar object in view",
         )
 
+    def test_condition_two_assigns_midpoint_reference_to_right(self):
+        visible = [{"label": "bottle", "confidence": 0.9, "center_x": 0.5, "is_hand": False}]
+        response = handleTargetNotVisible(2, "cup", visible)
+        self.assertIn("bottle on the right", response)
+
     def test_target_detection_does_not_depend_on_hand_visibility(self):
         self.assertEqual(
             handleTargetNotVisible(

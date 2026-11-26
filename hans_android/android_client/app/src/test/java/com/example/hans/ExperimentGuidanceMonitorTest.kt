@@ -32,6 +32,17 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
+    fun conditionTwoAssignsHorizontalMidpointToRight() {
+        val response = ExperimentGuidanceMonitor().handleTargetNotVisible(
+            2,
+            "cup",
+            listOf(obj("bottle", centerX = 0.5f))
+        )
+
+        assertTrue(response.contains("bottle on the right"))
+    }
+
+    @Test
     fun targetAndHandNotificationsAreOneShotAndIndependent() {
         val monitor = ExperimentGuidanceMonitor()
         monitor.selectTarget("cup", 1, emptyList())

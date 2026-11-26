@@ -40,9 +40,7 @@ def handleTargetNotVisible(condition: int, target: str, visible_objects: list) -
         if not references:
             return "Condition 2 not possible, no semantically similar object in view"
         reference = max(references, key=lambda obj: obj["confidence"])
-        direction = "left" if reference["center_x"] < 1 / 3 else (
-            "right" if reference["center_x"] > 2 / 3 else "center"
-        )
+        direction = "left" if reference["center_x"] < 0.5 else "right"
         article = "an" if reference["label"][:1].lower() in "aeiou" else "a"
         return (
             f"{display_target} is not currently in the field of view. There is {article} {reference['label']} on the {direction}. "
