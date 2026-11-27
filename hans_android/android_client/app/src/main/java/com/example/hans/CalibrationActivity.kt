@@ -6,6 +6,7 @@ import android.content.Intent
 import android.view.KeyEvent
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.progressindicator.CircularProgressIndicator
@@ -26,12 +27,14 @@ class CalibrationActivity : AppCompatActivity() {
     private lateinit var selectButton: Button
     private lateinit var circularProgress: CircularProgressIndicator
     private lateinit var braceletManager: BleManager
+    private lateinit var beltManager: BleManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_calibration)
 
         braceletManager = BleManagerSingleton.getBraceletManager(this)
+        beltManager = BleManagerSingleton.getBeltManager(this)
 
         // Use the volume button
         setVolumeControlStream(AudioManager.STREAM_MUSIC)
@@ -138,6 +141,33 @@ class CalibrationActivity : AppCompatActivity() {
     }
 
     private fun previewVibration() {
+        val useBeltProtocol = getSharedPreferences("HansSettingsPrefs", MODE_PRIVATE)
+            .getBoolean(BleManagerSingleton.USE_BELT_PROTOCOL_FOR_BRACELET, false)
+        if (useBeltProtocol) {
+            if (!beltManager.isConnected()) {
+                Toast.makeText(
+                    this,
+                    "Connect the physical bracelet using the Belt button.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
+
+            val motorMask = when (direction) {
+                "left" -> BeltHapticCommands.LEFT
+                "down" -> BeltHapticCommands.DOWN
+                "right" -> BeltHapticCommands.RIGHT
+                "top" -> BeltHapticCommands.TOP
+                "topFront" -> BeltHapticCommands.FRONT
+                "topBack" -> BeltHapticCommands.BACK
+                else -> return
+            }
+            beltManager.writeRawCommand(
+                BeltHapticCommands.pulseCommand(motorMask, value, durationMs = 500)
+            )
+            return
+        }
+
         val motor = when (direction) {
             "left" -> 0x00
             "down" -> 0x01

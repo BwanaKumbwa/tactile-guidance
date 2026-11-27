@@ -97,6 +97,16 @@ class SettingsActivity : AppCompatActivity() {
         switchPhoneVib?.setOnCheckedChangeListener { _, isChecked ->
             settingsPrefs.edit().putBoolean("USE_PHONE_HAPTICS", isChecked).apply()
         }
+
+        // Use the verified FE51 belt motor masks for a bracelet connected via Belt.
+        val switchBeltProtocol = findViewById<SwitchMaterial?>(R.id.switchBeltProtocol)
+        switchBeltProtocol?.isChecked =
+            settingsPrefs.getBoolean(BleManagerSingleton.USE_BELT_PROTOCOL_FOR_BRACELET, false)
+        switchBeltProtocol?.setOnCheckedChangeListener { _, isChecked ->
+            settingsPrefs.edit()
+                .putBoolean(BleManagerSingleton.USE_BELT_PROTOCOL_FOR_BRACELET, isChecked)
+                .apply()
+        }
     }
 
     override fun onResume() {

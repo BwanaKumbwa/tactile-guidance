@@ -635,8 +635,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         // Synchronize Settings toggles
         val settingsPrefs = getSharedPreferences("HansSettingsPrefs", Context.MODE_PRIVATE)
         val usePhoneHaptics = settingsPrefs.getBoolean("USE_PHONE_HAPTICS", false)
+        val useBeltProtocolForBracelet = settingsPrefs.getBoolean(
+            BleManagerSingleton.USE_BELT_PROTOCOL_FOR_BRACELET,
+            false
+        )
         phoneHaptics.isEnabled = usePhoneHaptics
         hapticArbitrator.usePhoneHaptics = usePhoneHaptics
+        hapticArbitrator.useBeltProtocolForBracelet = useBeltProtocolForBracelet
         Log.i("HANS", "Haptic Configuration synced: usePhoneHaptics=$usePhoneHaptics")
 
         if (arSession == null && allPermissionsGranted()) {

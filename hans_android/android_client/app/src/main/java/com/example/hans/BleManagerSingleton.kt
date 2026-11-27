@@ -7,6 +7,8 @@ import android.content.Context
  * Ensures only one connection per device, shared across all activities.
  */
 object BleManagerSingleton {
+    const val USE_BELT_PROTOCOL_FOR_BRACELET = "USE_BELT_PROTOCOL_FOR_BRACELET"
+
     private var braceletManager: BleManager? = null
     private var beltManager: BleManager? = null
 

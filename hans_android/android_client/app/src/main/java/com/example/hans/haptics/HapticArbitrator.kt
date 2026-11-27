@@ -2,6 +2,7 @@ package com.example.hans.haptics
 
 import android.os.SystemClock
 import android.util.Log
+import com.example.hans.BeltHapticCommands
 import com.example.hans.BleManager
 import com.example.hans.ml.tracker.TrackedDetection
 import kotlin.math.atan2
@@ -32,6 +33,7 @@ class HapticArbitrator(
 
     // Toggle between BLE bracelet vectors and Phone "Hot/Cold" distance vibration
     var usePhoneHaptics: Boolean = false
+    var useBeltProtocolForBracelet: Boolean = false
 
     // Manual Grasp Mode: false by default so guidance stays active until confirmed
     var enableAutoGrasp: Boolean = false
@@ -85,7 +87,7 @@ class HapticArbitrator(
         // =====================================================================
         if (targetDepth > BELT_DISTANCE_THRESHOLD) {
             if (isBraceletVibrating) {
-                stopBracelet()
+                stopCloseRangeHaptics()
             }
             phoneHaptics?.stop()
 
@@ -110,7 +112,7 @@ class HapticArbitrator(
 
         if (handDet == null) {
             if (isBraceletVibrating) {
-                stopBracelet()
+                stopCloseRangeHaptics()
             }
             phoneHaptics?.stop()
             return GuidanceState(true, activeTarget, targetDepth, 0f, "waiting_for_hand", false)
@@ -146,7 +148,7 @@ class HapticArbitrator(
         // BRANCH 1: DEV MODE -> Use Phone "Hot/Cold" Cadence Vibration
         // -----------------------------------------------------------------
         if (usePhoneHaptics && phoneHaptics != null) {
-            stopBracelet()
+            stopCloseRangeHaptics()
             // distance3D controls pulse frequency; distance2D controls pulse sharpness
             phoneHaptics.updateTargetedFeedback(
                 distanceMeters = distance3D,
@@ -164,7 +166,15 @@ class HapticArbitrator(
             if ((now - lastBraceletCmdTimestamp) >= BRACELET_THROTTLE_MS) {
                 lastBraceletCmdTimestamp = now
                 isBraceletVibrating = true
-                sendOnTargetCenteredPulse(vibrationIntensities)
+                if (useBeltProtocolForBracelet) {
+                    sendBeltMotorPulse(
+                        BeltHapticCommands.TOP,
+                        vibrationIntensities["top"] ?: 50,
+                        durationMs = 90
+                    )
+                } else {
+                    sendOnTargetCenteredPulse(vibrationIntensities)
+                }
             }
             return GuidanceState(true, activeTarget, targetDepth, 0f, "on_target", false)
         }
@@ -172,10 +182,21 @@ class HapticArbitrator(
         if ((now - lastBraceletCmdTimestamp) >= BRACELET_THROTTLE_MS) {
             lastBraceletCmdTimestamp = now
             isBraceletVibrating = true
-            sendBraceletVectorCommand(angleDeg, distance2D, vibrationIntensities, patternIndex)
+            if (useBeltProtocolForBracelet) {
+                sendBeltVectorCommand(angleDeg, vibrationIntensities)
+            } else {
+                sendBraceletVectorCommand(angleDeg, distance2D, vibrationIntensities, patternIndex)
+            }
         }
 
-        return GuidanceState(true, activeTarget, targetDepth, angleDeg, "bracelet", false)
+        return GuidanceState(
+            true,
+            activeTarget,
+            targetDepth,
+            angleDeg,
+            if (useBeltProtocolForBracelet) "belt" else "bracelet",
+            false
+        )
     }
 
     private fun sendOnTargetCenteredPulse(intensities: Map<String, Int>) {
@@ -198,26 +219,36 @@ class HapticArbitrator(
         if (!beltManager.isConnected()) return
 
         val motorMask = when {
-            targetXc < 0.33f -> 0b100000
-            targetXc > 0.66f -> 0b001000
-            else -> 0b010000
+            targetXc < 0.33f -> BeltHapticCommands.LEFT
+            targetXc > 0.66f -> BeltHapticCommands.RIGHT
+            else -> BeltHapticCommands.TOP
         }
 
-        val clampedIntensity = intensity.coerceIn(10, 100)
-        val onDurationMs = 2000
+        sendBeltMotorPulse(motorMask, intensity.coerceIn(10, 100), durationMs = 2000)
+    }
 
-        val command = byteArrayOf(
-            0x40.toByte(), 0x01.toByte(), 0x01.toByte(),
-            (motorMask and 0xFF).toByte(), ((motorMask shr 8) and 0xFF).toByte(),
-            clampedIntensity.toByte(),
-            (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-            0x01.toByte(), 0x01.toByte(),
-            (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-            (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-            0x00.toByte(), 0x00.toByte(), 0x00.toByte()
+    private fun sendBeltVectorCommand(
+        angleDeg: Float,
+        intensities: Map<String, Int>
+    ) {
+        val (motorMask, motorKey) = when (angleDeg) {
+            in 45.0..135.0 -> Pair(BeltHapticCommands.TOP, "top")
+            in 135.0..225.0 -> Pair(BeltHapticCommands.LEFT, "left")
+            in 225.0..315.0 -> Pair(BeltHapticCommands.DOWN, "bottom")
+            else -> Pair(BeltHapticCommands.RIGHT, "right")
+        }
+        sendBeltMotorPulse(motorMask, intensities[motorKey] ?: 50, durationMs = 180)
+    }
+
+    private fun sendBeltMotorPulse(motorMask: Int, intensity: Int, durationMs: Int) {
+        if (!beltManager.isConnected()) return
+        beltManager.writeRawCommand(
+            BeltHapticCommands.pulseCommand(
+                motorMask = motorMask,
+                intensity = intensity.coerceIn(10, 100),
+                durationMs = durationMs
+            )
         )
-
-        beltManager.writeRawCommand(command)
     }
 
     private fun sendBraceletVectorCommand(
@@ -257,6 +288,12 @@ class HapticArbitrator(
 
         if (usePhoneHaptics && phoneHaptics != null) {
             phoneHaptics.fireTargetReachedPulse()
+        } else if (useBeltProtocolForBracelet && beltManager.isConnected()) {
+            sendBeltMotorPulse(
+                BeltHapticCommands.ALL_MOTORS,
+                intensity = 80,
+                durationMs = 600
+            )
         } else if (braceletManager.isConnected()) {
             val graspCmd = byteArrayOf(
                 0x0E.toByte(),
@@ -269,25 +306,19 @@ class HapticArbitrator(
             braceletManager.writeRawCommand(graspCmd)
         }
 
-        if (beltManager.isConnected()) {
-            val onDurationMs = 600
-            val beltGraspCmd = byteArrayOf(
-                0x40.toByte(), 0x01.toByte(), 0x01.toByte(),
-                63.toByte(), 0x00.toByte(),
-                80.toByte(),
-                (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-                0x01.toByte(), 0x01.toByte(),
-                (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-                (onDurationMs and 0xFF).toByte(), ((onDurationMs shr 8) and 0xFF).toByte(),
-                0x00.toByte(), 0x00.toByte(), 0x00.toByte()
-            )
-            beltManager.writeRawCommand(beltGraspCmd)
+        if (!useBeltProtocolForBracelet && beltManager.isConnected()) {
+            sendBeltMotorPulse(BeltHapticCommands.ALL_MOTORS, intensity = 80, durationMs = 600)
         }
     }
 
-    private fun stopBracelet() {
-        if (isBraceletVibrating && braceletManager.isConnected()) {
-            isBraceletVibrating = false
+    private fun stopCloseRangeHaptics() {
+        if (!isBraceletVibrating) return
+        isBraceletVibrating = false
+        if (useBeltProtocolForBracelet) {
+            if (beltManager.isConnected()) {
+                beltManager.writeRawCommand(BeltHapticCommands.stopCommand())
+            }
+        } else if (braceletManager.isConnected()) {
             val braceletStopCmd = byteArrayOf(0x03.toByte(), 0x01.toByte(), 0xFF.toByte())
             braceletManager.writeRawCommand(braceletStopCmd)
         }
@@ -302,7 +333,7 @@ class HapticArbitrator(
     }
 
     fun stopAllFeedback() {
-        stopBracelet()
+        stopCloseRangeHaptics()
         stopBelt()
         phoneHaptics?.stop()
     }
