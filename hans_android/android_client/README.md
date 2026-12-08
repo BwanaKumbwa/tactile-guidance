@@ -6,7 +6,7 @@ This page summarizes the Android experiment setup, trial logging, and experiment
 
 | File | Purpose |
 |---|---|
-| [experiment-controls.ps1](https://github.com/BwanaKumbwa/tactile-guidance/blob/feat/phone_auditory_recovery/hans_android/android_client/experiment-controls.ps1 "experiment-controls.ps1") | Defines the short PowerShell commands `s`, `r`, `t`, `o`, `y`, `n`, `f`, `c`, `log`, and `exportlog`. Trial commands send the existing experiment-command ADB broadcast. `log` and `exportlog` read the current Experiment participant ID from app-private session preferences, then read or export `participant_<ID>.csv`. The helper reuses its ADB discovery, defaults to the ARCore app package, and supports overriding it with `HANS_PACKAGE`. |
+| [experiment-controls.ps1](https://github.com/BwanaKumbwa/tactile-guidance/blob/feat/phone_auditory_recovery/hans_android/android_client/experiment-controls.ps1 "experiment-controls.ps1") | Defines the short PowerShell commands `s`, `r`, `t`, `o`, `y`, `n`, `f`, `c`, `log`, `exportlog`, and `clearlog`. Trial commands send the existing experiment-command ADB broadcast. File commands use the current Experiment participant ID from app-private session preferences to print, export, or explicitly confirm deletion of both participant CSVs. The helper reuses its ADB discovery, defaults to the ARCore app package, and supports overriding it with `HANS_PACKAGE`. |
 | [ExperimentSession.kt](https://github.com/BwanaKumbwa/tactile-guidance/blob/feat/phone_auditory_recovery/hans_android/android_client/app/src/main/java/com/example/hans/ExperimentSession.kt "ExperimentSession.kt") | Stores the selected app mode, fixed Participant ID, and current Condition in app-private `SharedPreferences`. New Experiment sessions start in Condition 0; changing the condition does not alter the Participant ID and is rejected during an active trial. |
 | [ModeSelectionActivity.kt](https://github.com/BwanaKumbwa/tactile-guidance/blob/feat/phone_auditory_recovery/hans_android/android_client/app/src/main/java/com/example/hans/ModeSelectionActivity.kt "ModeSelectionActivity.kt") | Shows the initial **Experiment** and **Usage** choices. Usage opens the existing app directly; Experiment opens setup. |
 | [activity_mode_selection.xml](https://github.com/BwanaKumbwa/tactile-guidance/blob/feat/phone_auditory_recovery/hans_android/android_client/app/src/main/res/layout/activity_mode_selection.xml "activity_mode_selection.xml") | Defines the mode-selection screen layout. |
@@ -48,14 +48,17 @@ With the app running in Experiment mode, type any command below in the loaded Po
 | `N` / `n` | End the trial as `participant_failure` and record `trial_end_time`. |
 | `F` / `f` | End the trial as `system_failure` and record `trial_end_time`. |
 | `C` / `c` | Save and close the app without recording `trial_end_time`. If used during an active trial, that trial remains active with a blank outcome and end time; the condition remains locked until the trial is ended with `Y`, `N`, or `F`. |
-| `log` | Print the current Experiment participant's `participant_<ID>.csv` in the terminal. |
-| `exportlog` | Copy the current Experiment participant's `participant_<ID>.csv` into the current laptop folder. |
+| `log` | Print the current Experiment participant's trial CSV and conversation CSV, clearly labeled. |
+| `exportlog` | Copy both participant CSV files to the current laptop folder and print each destination path. |
+| `clearlog` | Ask you to type `DELETE`, then delete both participant CSV files from the phone. |
 
 `R`, `T`, and `O` are ignored unless a trial is active. A trial can be ended only once; another end command with no active trial is ignored. Starting while a trial is already active is also ignored. Logcat (tag `ExperimentLogger`) reports accepted actions and ignored commands.
 
-The helper automatically reads the current Experiment participant ID from the connected app. After loading it, run `log` to view the CSV or `exportlog` to save a copy into the PowerShell terminal's current directory. Both commands use the same ADB discovery and package settings as the trial controls, and report an error if no Experiment participant is available.
+The helper automatically reads the current Experiment participant ID from the connected app. After loading it, run `log` to view both CSVs, `exportlog` to save existing files into the PowerShell terminal's current directory, or `clearlog` to confirm deletion from the phone. These commands use the same ADB discovery and package settings as the trial controls, and report an error if no Experiment participant is available. If either CSV does not exist yet, the helper reports that file and continues with the other.
 
 The CSV is written to the app's private `files/experiment_logs/` directory as `participant_<ID>.csv` (for example, `participant_1.csv`). Trials from Conditions 0, 1, and 2 for that participant share this file. To access it, use Android Studio's Device Explorer or `adb shell run-as <applicationId> cat files/experiment_logs/<filename>`. Each event is saved immediately; the app also keeps a recoverable copy of trial state in private `SharedPreferences`.
+
+Conversation turns are written separately to `files/experiment_logs/participant_<ID>_conversation.csv` with columns `timestamp,participant_id,trial_number,condition,speaker,text`. The conversation CSV contains recognized text and spoken system text, not raw audio.
 
 The Condition selector is in the existing **Settings** screen, visible only in Experiment mode. A condition change applies to recovery behavior immediately and is recorded for each trial when that trial starts. The selector is locked from `S` until `Y`, `N`, or `F`; closing the app with `C` leaves an open trial active and locked until it is completed. For example, trials 1–10 can use Condition 0, 11–20 Condition 1, and 21–30 Condition 2 in the same file.
 

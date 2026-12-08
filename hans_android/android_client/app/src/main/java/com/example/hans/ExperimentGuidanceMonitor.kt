@@ -10,29 +10,135 @@ class ExperimentGuidanceMonitor {
         val isHand: Boolean = false
     )
 
+    enum class NotificationType {
+        TARGET_CONFIRMATION,
+        INITIAL_RECOVERY,
+        TARGET_DETECTED,
+        HAND_PROMPT,
+        TARGET_LOST
+    }
+
+    data class Notification(
+        val type: NotificationType,
+        val message: String,
+        val lossEpisode: Long = -1
+    )
+
     private var target = ""
     private var condition = -1
-    private var targetWasVisible = false
+    private var targetConfirmationSent = false
+    private var initialRecoverySent = false
+    private var targetEverDetected = false
     private var handPromptSent = false
-    private var lastReferenceObject: String? = null
+    private var lossStartedAtMs: Long? = null
+    private var lossAnnounced = false
+    private var lossEpisode = 0L
 
     @Synchronized
     fun selectTarget(
         selectedTarget: String,
         selectedCondition: Int,
         visibleObjects: List<VisibleObject>
-    ) {
+    ): List<Notification> {
         target = selectedTarget
         condition = selectedCondition
+        targetConfirmationSent = false
+        initialRecoverySent = false
+        targetEverDetected = false
+        handPromptSent = false
+        lossStartedAtMs = null
+        lossAnnounced = false
+        lossEpisode++
         val targetVisible = isTargetVisible(visibleObjects)
-        targetWasVisible = targetVisible
-        handPromptSent = selectedCondition in RECOVERY_CONDITIONS &&
-            targetVisible && visibleObjects.none { it.isHand }
-        lastReferenceObject = if (!targetVisible && condition == 2) {
-            findReferenceObject(visibleObjects)?.label
-        } else {
-            null
+        val notifications = mutableListOf<Notification>()
+        if (!targetConfirmationSent) {
+            targetConfirmationSent = true
+            notifications += Notification(
+                NotificationType.TARGET_CONFIRMATION,
+                "Target set to $selectedTarget."
+            )
         }
+        if (
+            selectedCondition in RECOVERY_CONDITIONS &&
+            !targetVisible &&
+            !initialRecoverySent
+        ) {
+            initialRecoverySent = true
+            notifications += Notification(
+                NotificationType.INITIAL_RECOVERY,
+                handleTargetNotVisible(selectedCondition, selectedTarget, visibleObjects)
+            )
+        }
+        if (targetVisible) {
+            targetEverDetected = true
+            notifications += targetDetectedNotification()
+            appendHandPromptIfNeeded(notifications, visibleObjects)
+        }
+        return notifications
+    }
+
+    @Synchronized
+    fun update(
+        activeTarget: String,
+        activeCondition: Int,
+        visibleObjects: List<VisibleObject>,
+        elapsedRealtimeMs: Long
+    ): List<Notification> {
+        if (
+            activeCondition !in EXPERIMENT_CONDITIONS ||
+            activeTarget.isBlank() ||
+            activeTarget.equals("none", ignoreCase = true)
+        ) {
+            clear()
+            return emptyList()
+        }
+
+        if (target != activeTarget || condition != activeCondition) {
+            target = activeTarget
+            condition = activeCondition
+            targetConfirmationSent = false
+            initialRecoverySent = false
+            targetEverDetected = false
+            handPromptSent = false
+            lossStartedAtMs = null
+            lossAnnounced = false
+            lossEpisode++
+            return emptyList()
+        }
+
+        val targetVisible = isTargetVisible(visibleObjects)
+        val notifications = mutableListOf<Notification>()
+        if (targetVisible) {
+            lossStartedAtMs = null
+            lossAnnounced = false
+            if (!targetEverDetected) {
+                targetEverDetected = true
+                notifications += targetDetectedNotification()
+            }
+            appendHandPromptIfNeeded(notifications, visibleObjects)
+            return notifications
+        }
+
+        if (targetEverDetected) {
+            if (lossStartedAtMs == null) {
+                lossStartedAtMs = elapsedRealtimeMs
+                lossAnnounced = false
+                lossEpisode++
+            } else if (
+                !lossAnnounced &&
+                elapsedRealtimeMs - lossStartedAtMs!! >= TARGET_LOSS_ANNOUNCEMENT_DELAY_MS
+            ) {
+                lossAnnounced = true
+                notifications += Notification(
+                    NotificationType.TARGET_LOST,
+                    "The $target is no longer in view. Move the camera around to locate it again.",
+                    lossEpisode
+                )
+            }
+            return notifications
+        }
+
+        return notifications
     }
 
     @Synchronized
@@ -40,61 +146,27 @@ class ExperimentGuidanceMonitor {
         activeTarget: String,
         activeCondition: Int,
         visibleObjects: List<VisibleObject>
-    ): List<String> {
-        if (visibleObjects.any { it.isHand }) {
-            handPromptSent = false
-        }
-        if (activeCondition !in EXPERIMENT_CONDITIONS || activeTarget.isBlank() || activeTarget == "none") {
-            target = ""
-            targetWasVisible = false
-            handPromptSent = false
-            lastReferenceObject = null
-            return emptyList()
-        }
+    ): List<String> = update(
+        activeTarget,
+        activeCondition,
+        visibleObjects,
+        android.os.SystemClock.elapsedRealtime()
+    ).map { it.message }
 
-        if (target != activeTarget || condition != activeCondition) {
-            selectTarget(activeTarget, activeCondition, visibleObjects)
-            return emptyList()
-        }
+    @Synchronized
+    fun isNotificationCurrent(notification: Notification): Boolean =
+        notification.type != NotificationType.TARGET_LOST ||
+            (target.isNotBlank() &&
+                lossStartedAtMs != null &&
+                lossEpisode == notification.lossEpisode)
 
-        val targetVisible = isTargetVisible(visibleObjects)
-        if (!targetVisible) {
-            val wasVisible = targetWasVisible
-            targetWasVisible = false
-            handPromptSent = false
+    @Synchronized
+    fun currentTarget(): String = target
 
-            if (condition == 0) {
-                return emptyList()
-            }
-            if (condition == 1 && wasVisible) {
-                return listOf(handleTargetNotVisible(condition, target, visibleObjects))
-            }
-            if (condition == 2) {
-                val reference = findReferenceObject(visibleObjects)
-                val referenceName = reference?.label
-                val referenceChanged = referenceName != null && referenceName != lastReferenceObject
-                lastReferenceObject = referenceName
-                if (referenceChanged) {
-                    return listOf(handleTargetNotVisible(condition, target, visibleObjects))
-                }
-                if (wasVisible && reference == null) {
-                    return listOf(handleTargetNotVisible(condition, target, visibleObjects))
-                }
-            }
-            return emptyList()
-        }
-
-        val messages = mutableListOf<String>()
-        if (!targetWasVisible && condition in RECOVERY_CONDITIONS) {
-            messages += "${target.replaceFirstChar { it.uppercase(Locale.ROOT) }} detected."
-        }
-        targetWasVisible = true
-        lastReferenceObject = null
-        if (visibleObjects.none { it.isHand } && !handPromptSent) {
-            messages += HAND_PROMPT
-            handPromptSent = true
-        }
-        return messages
+    @Synchronized
+    fun resetForTrial(visibleObjects: List<VisibleObject>): List<Notification> {
+        if (target.isBlank() || condition !in EXPERIMENT_CONDITIONS) return emptyList()
+        return selectTarget(target, condition, visibleObjects)
     }
 
     fun handleTargetNotVisible(
@@ -104,8 +176,7 @@ class ExperimentGuidanceMonitor {
     ): String {
         val displayTarget = selectedTarget.replaceFirstChar { it.uppercase(Locale.ROOT) }
         if (isTargetVisible(selectedTarget, visibleObjects)) {
-            val detected = "$displayTarget detected."
-            return if (visibleObjects.none { it.isHand }) "$detected $HAND_PROMPT" else detected
+            return "$displayTarget detected."
         }
 
         return when (selectedCondition) {
@@ -114,22 +185,35 @@ class ExperimentGuidanceMonitor {
             2 -> {
                 val reference = findReferenceObject(selectedTarget, visibleObjects)
                     ?: return "Condition 2 not possible, no semantically similar object in view"
-                val direction = when {
-                    reference.centerX < 0.5f -> "left"
-                    else -> "right"
+                val direction = if (reference.centerX < 0.5f) "left" else "right"
+                val article = if (
+                    reference.label.firstOrNull()?.lowercaseChar()?.let { it in "aeiou" } == true
+                ) {
+                    "an"
+                } else {
+                    "a"
                 }
-                val startsWithVowel = reference.label.firstOrNull()
-                    ?.lowercaseChar()
-                    ?.let { it in "aeiou" } == true
-                val article = if (startsWithVowel) "an" else "a"
-                "$displayTarget is not currently in the field of view. There is $article " +
-                    "${reference.label} on the $direction. Move the camera towards it; " +
-                    "the $selectedTarget may be nearby. I will notify you when the " +
-                    "$selectedTarget is detected."
+                "$displayTarget not in view. There is $article ${reference.label} on the $direction. " +
+                    "The ${selectedTarget.lowercase(Locale.ROOT)} may be nearby. Move the camera that way."
             }
             else -> ""
         }
     }
+
+    private fun appendHandPromptIfNeeded(
+        notifications: MutableList<Notification>,
+        visibleObjects: List<VisibleObject>
+    ) {
+        if (!handPromptSent && visibleObjects.none { it.isHand }) {
+            handPromptSent = true
+            notifications += Notification(NotificationType.HAND_PROMPT, HAND_PROMPT)
+        }
+    }
+
+    private fun targetDetectedNotification() = Notification(
+        NotificationType.TARGET_DETECTED,
+        "${target.replaceFirstChar { it.uppercase(Locale.ROOT) }} detected."
+    )
 
     private fun isTargetVisible(objects: List<VisibleObject>): Boolean =
         isTargetVisible(target, objects)
@@ -153,8 +237,21 @@ class ExperimentGuidanceMonitor {
             .maxByOrNull { it.confidence }
     }
 
+    private fun clear() {
+        target = ""
+        condition = -1
+        targetConfirmationSent = false
+        initialRecoverySent = false
+        targetEverDetected = false
+        handPromptSent = false
+        lossStartedAtMs = null
+        lossAnnounced = false
+        lossEpisode++
+    }
+
     companion object {
-        private const val HAND_PROMPT = "Please bring your hand into view to begin guidance."
+        const val HAND_PROMPT = "Please bring your hand into view to begin guidance."
+        const val TARGET_LOSS_ANNOUNCEMENT_DELAY_MS = 3_000L
         private val EXPERIMENT_CONDITIONS = setOf(0, 1, 2)
         private val RECOVERY_CONDITIONS = setOf(1, 2)
 

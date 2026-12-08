@@ -8,7 +8,7 @@ This README describes the target-recovery behavior added for Experiment mode. Us
 |---|---|
 | Condition 0 | Existing HANS target selection and guidance behavior. If the selected target is visible but the hand is not, ask the participant to bring their hand into view once; reset the prompt when the hand reappears. |
 | Condition 1 | If the selected target is not visible, keep it active and ask the participant to move the camera around. Do not name contextual objects or suggest a direction. |
-| Condition 2 | If the selected target is not visible, use the highest-confidence visible object in the same category as a possible reference, and describe it as being on the left or right half of the image. The horizontal midpoint belongs to the right half. If no related reference is visible, say: “Condition 2 not possible, no semantically similar object in view”. |
+| Condition 2 | If the selected target is not visible, use the highest-confidence visible object in the same category as a possible reference and say: “`<Target>` not in view. There is a `<reference>` on the `<left/right>`. The `<target>` may be nearby. Move the camera that way.” The horizontal midpoint belongs to the right half. If no related reference is visible, say: “Condition 2 not possible, no semantically similar object in view”. |
 
 In every Experiment condition, if the selected target is visible but the hand is not, ask the participant to bring their hand into view once; reset this prompt when the hand reappears. Begin normal guidance only when the hand is visible. For Conditions 1 and 2, also announce the target once when it enters view, whether or not a hand is visible. If the target disappears after being visible, provide the applicable exploration cue again.
 

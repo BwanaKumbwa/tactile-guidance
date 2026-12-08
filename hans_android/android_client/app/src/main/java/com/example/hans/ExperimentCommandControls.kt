@@ -8,6 +8,7 @@ import android.util.Log
 
 class ExperimentCommandControls(
     private val activity: Activity,
+    private val onTrialStarted: () -> Unit = {},
     private val targetObject: () -> String
 ) {
     private var receiver: ExperimentCommandReceiver? = null
@@ -18,7 +19,8 @@ class ExperimentCommandControls(
         val commandReceiver = ExperimentCommandReceiver(
             logger = logger,
             targetObject = targetObject,
-            onClose = activity::finishAndRemoveTask
+            onClose = activity::finishAndRemoveTask,
+            onTrialStarted = onTrialStarted
         )
         val filter = IntentFilter(ExperimentTrialLogger.COMMAND_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

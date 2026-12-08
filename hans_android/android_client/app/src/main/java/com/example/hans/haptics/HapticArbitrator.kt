@@ -27,8 +27,10 @@ class HapticArbitrator(
         private const val BRACELET_THROTTLE_MS = 140L
         private const val BELT_REFRESH_INTERVAL_MS = 1000L
         private const val GRASP_THRESHOLD_METERS = 0.09f
-        private const val BELT_DISTANCE_THRESHOLD = 0.70f // 70 cm boundary
+        private const val BELT_DISTANCE_THRESHOLD = 1.5f
         private const val ON_TARGET_DISTANCE_THRESHOLD = 0.045f // Hand directly centered over object
+        private const val BELT_GRASP_CONFIRMATION_INTENSITY = 20
+        private const val BRACELET_GRASP_CONFIRMATION_INTENSITY = 25
     }
 
     // Toggle between BLE bracelet vectors and Phone "Hot/Cold" distance vibration
@@ -83,7 +85,7 @@ class HapticArbitrator(
         val targetDepth = if (targetDet.depth > 0) targetDet.depth else 0.5f
 
         // =====================================================================
-        // Strategy A: Target is far (> 70 cm) -> Belt guidance
+        // Strategy A: Target is far (> 1.5 m) -> Belt guidance
         // =====================================================================
         if (targetDepth > BELT_DISTANCE_THRESHOLD) {
             if (isBraceletVibrating) {
@@ -104,7 +106,7 @@ class HapticArbitrator(
         }
 
         // =====================================================================
-        // Strategy B: Target is close (<= 70 cm) -> Bracelet or Phone guidance
+        // Strategy B: Target is close (<= 1.5 m) -> Bracelet or Phone guidance
         // =====================================================================
         if (isBeltVibrating) {
             stopBelt()
@@ -291,7 +293,7 @@ class HapticArbitrator(
         } else if (useBeltProtocolForBracelet && beltManager.isConnected()) {
             sendBeltMotorPulse(
                 BeltHapticCommands.ALL_MOTORS,
-                intensity = 80,
+                intensity = BELT_GRASP_CONFIRMATION_INTENSITY,
                 durationMs = 600
             )
         } else if (braceletManager.isConnected()) {
@@ -299,7 +301,7 @@ class HapticArbitrator(
                 0x0E.toByte(),
                 0x04.toByte(),
                 0xFF.toByte(),
-                0x64.toByte(),
+                BRACELET_GRASP_CONFIRMATION_INTENSITY.toByte(),
                 0x02.toByte(),
                 0x58.toByte()
             )
@@ -307,7 +309,11 @@ class HapticArbitrator(
         }
 
         if (!useBeltProtocolForBracelet && beltManager.isConnected()) {
-            sendBeltMotorPulse(BeltHapticCommands.ALL_MOTORS, intensity = 80, durationMs = 600)
+            sendBeltMotorPulse(
+                BeltHapticCommands.ALL_MOTORS,
+                intensity = BELT_GRASP_CONFIRMATION_INTENSITY,
+                durationMs = 600
+            )
         }
     }
 

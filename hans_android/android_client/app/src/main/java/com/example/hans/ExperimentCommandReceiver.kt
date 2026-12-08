@@ -9,7 +9,8 @@ import java.io.IOException
 class ExperimentCommandReceiver(
     private val logger: ExperimentTrialLogger,
     private val targetObject: () -> String,
-    private val onClose: () -> Unit
+    private val onClose: () -> Unit,
+    private val onTrialStarted: () -> Unit = {}
 ) : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val command = intent.getStringExtra(EXTRA_COMMAND)
@@ -19,7 +20,7 @@ class ExperimentCommandReceiver(
         }
 
         try {
-            if (!logger.handleCommand(command, targetObject())) {
+            if (!logger.handleCommand(command, targetObject(), onTrialStarted)) {
                 Log.w(TAG, "Unknown experiment command: $command")
             } else if (command.trim().equals("C", ignoreCase = true)) {
                 onClose()

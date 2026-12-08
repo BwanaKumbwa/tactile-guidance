@@ -43,9 +43,8 @@ def handleTargetNotVisible(condition: int, target: str, visible_objects: list) -
         direction = "left" if reference["center_x"] < 0.5 else "right"
         article = "an" if reference["label"][:1].lower() in "aeiou" else "a"
         return (
-            f"{display_target} is not currently in the field of view. There is {article} {reference['label']} on the {direction}. "
-            f"Move the camera towards it; the {target} may be nearby. "
-            f"I will notify you when the {target} is detected."
+            f"{display_target} not in view. There is {article} {reference['label']} on the {direction}. "
+            f"The {target_lower} may be nearby. Move the camera that way."
         )
     return ""
 

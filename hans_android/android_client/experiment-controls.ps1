@@ -71,10 +71,12 @@ function global:Get-HansExperimentParticipantId {
 }
 
 function global:Get-HansExperimentCsvBytes {
-    param([Parameter(Mandatory = $true)][string]$ParticipantId)
+    param(
+        [Parameter(Mandatory = $true)][string]$ParticipantId,
+        [Parameter(Mandatory = $true)][string]$Filename
+    )
 
-    $filename = "participant_$ParticipantId.csv"
-    $remotePath = "files/experiment_logs/$filename"
+    $remotePath = "files/experiment_logs/$Filename"
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
     $startInfo.FileName = $global:HansExperimentAdbPath
     $startInfo.Arguments = "exec-out run-as $global:HansExperimentPackage cat $remotePath"
@@ -88,14 +90,14 @@ function global:Get-HansExperimentCsvBytes {
     try {
         $process.StartInfo = $startInfo
         if (-not $process.Start()) {
-            throw "Could not start ADB to read $filename."
+            throw "Could not start ADB to read $Filename."
         }
 
         $process.StandardOutput.BaseStream.CopyTo($content)
         $process.WaitForExit()
         $errorOutput = $process.StandardError.ReadToEnd()
         if ($process.ExitCode -ne 0) {
-            throw ("Could not read $filename from the phone. $errorOutput".Trim())
+            throw ("Could not read $Filename from the phone. $errorOutput".Trim())
         }
 
         return ,$content.ToArray()
@@ -105,21 +107,95 @@ function global:Get-HansExperimentCsvBytes {
     }
 }
 
+function global:Test-HansExperimentRemoteFile {
+    param([Parameter(Mandatory = $true)][string]$Filename)
+
+    $remotePath = "files/experiment_logs/$Filename"
+    $checkCommand = "if [ -f $remotePath ]; then echo EXISTS; else echo MISSING; fi"
+    $checkOutput = & $global:HansExperimentAdbPath shell run-as `
+        $global:HansExperimentPackage sh -c $checkCommand 2>&1
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        $details = ($checkOutput -join "`n").Trim()
+        throw "ADB failed to check for $Filename on the phone (exit code $exitCode). $details"
+    }
+
+    $marker = ($checkOutput | Select-Object -Last 1).ToString().Trim()
+    if ($marker -eq 'EXISTS') {
+        return $true
+    }
+    if ($marker -eq 'MISSING') {
+        return $false
+    }
+
+    throw "Could not determine whether $Filename exists on the phone. ADB returned: $($checkOutput -join ' ')"
+}
+
 function global:log {
     $participantId = Get-HansExperimentParticipantId
-    $filename = "participant_$participantId.csv"
-    $csvBytes = [byte[]](Get-HansExperimentCsvBytes -ParticipantId $participantId)
-    Write-Host "Reading $filename from the phone."
-    Write-Output ([System.Text.Encoding]::UTF8.GetString($csvBytes))
+    $filenames = @(
+        "participant_$participantId.csv",
+        "participant_${participantId}_conversation.csv"
+    )
+    foreach ($filename in $filenames) {
+        Write-Host "===== $filename ====="
+        if (-not (Test-HansExperimentRemoteFile -Filename $filename)) {
+            Write-Host "$filename does not exist on the phone."
+            continue
+        }
+
+        $csvBytes = [byte[]](Get-HansExperimentCsvBytes `
+            -ParticipantId $participantId -Filename $filename)
+        Write-Output ([System.Text.Encoding]::UTF8.GetString($csvBytes))
+    }
 }
 
 function global:exportlog {
     $participantId = Get-HansExperimentParticipantId
-    $filename = "participant_$participantId.csv"
-    $destination = Join-Path (Get-Location).Path $filename
-    $csvBytes = [byte[]](Get-HansExperimentCsvBytes -ParticipantId $participantId)
-    [System.IO.File]::WriteAllBytes($destination, $csvBytes)
-    Write-Host "Exported $filename to $destination."
+    $filenames = @(
+        "participant_$participantId.csv",
+        "participant_${participantId}_conversation.csv"
+    )
+    foreach ($filename in $filenames) {
+        if (-not (Test-HansExperimentRemoteFile -Filename $filename)) {
+            Write-Host "$filename does not exist on the phone; nothing was exported."
+            continue
+        }
+
+        $destination = Join-Path (Get-Location).Path $filename
+        $csvBytes = [byte[]](Get-HansExperimentCsvBytes `
+            -ParticipantId $participantId -Filename $filename)
+        [System.IO.File]::WriteAllBytes($destination, $csvBytes)
+        Write-Host "Exported $filename to $destination."
+    }
+}
+
+function global:clearlog {
+    $participantId = Get-HansExperimentParticipantId
+    $filenames = @(
+        "participant_$participantId.csv",
+        "participant_${participantId}_conversation.csv"
+    )
+    $confirmation = Read-Host "Type DELETE to remove both participant files for '$participantId' from the phone"
+    if ($confirmation -cne 'DELETE') {
+        Write-Host 'No participant files were deleted.'
+        return
+    }
+
+    foreach ($filename in $filenames) {
+        if (-not (Test-HansExperimentRemoteFile -Filename $filename)) {
+            Write-Host "$filename does not exist on the phone; skipped."
+            continue
+        }
+
+        $remotePath = "files/experiment_logs/$filename"
+        & $global:HansExperimentAdbPath shell run-as `
+            $global:HansExperimentPackage rm $remotePath
+        if ($LASTEXITCODE -ne 0) {
+            throw "ADB failed to delete $filename from the phone (exit code $LASTEXITCODE)."
+        }
+        Write-Host "Deleted $filename from the phone."
+    }
 }
 
 function global:s { Send-HansExperimentCommand 's' }
@@ -135,7 +211,8 @@ $global:HansExperimentControlsLoaded = $true
 function global:Remove-HansExperimentControls {
     foreach ($name in @(
         'Send-HansExperimentCommand', 'Get-HansExperimentParticipantId',
-        'Get-HansExperimentCsvBytes', 'log', 'exportlog',
+        'Get-HansExperimentCsvBytes', 'Test-HansExperimentRemoteFile',
+        'log', 'exportlog', 'clearlog',
         's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'Remove-HansExperimentControls'
     )) {
         Remove-Item "Function:\$name" -ErrorAction SilentlyContinue
@@ -151,5 +228,5 @@ function global:Remove-HansExperimentControls {
 }
 
 Write-Host "Experiment controls loaded for $global:HansExperimentPackage."
-Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; use log or exportlog for the participant CSV.'
+Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; use log, exportlog, or clearlog for participant files.'
 Write-Host 'Run Remove-HansExperimentControls to restore the original PowerShell r alias.'

@@ -781,7 +781,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Manifest.permission.BLUETOOTH_CONNECT
         )
     } else {
-        arrayOf(
+        . .\experiment-controls.ps1        arrayOf(
             Manifest.permission.CAMERA,
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.BLUETOOTH,

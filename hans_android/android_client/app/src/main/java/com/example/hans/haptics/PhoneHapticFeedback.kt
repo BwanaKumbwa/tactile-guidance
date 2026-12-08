@@ -130,7 +130,7 @@ class PhoneHapticFeedback(private val context: Context) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val pattern = longArrayOf(0, 80, 60, 160)
-                val amplitudes = intArrayOf(0, 255, 0, 255)
+                val amplitudes = intArrayOf(0, 64, 0, 64)
                 val effect = VibrationEffect.createWaveform(pattern, amplitudes, -1)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && accessibilityVibeAttrs != null) {

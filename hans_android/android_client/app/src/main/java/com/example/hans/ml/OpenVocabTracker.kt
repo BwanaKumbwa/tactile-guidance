@@ -2,31 +2,40 @@ package com.example.hans.ml.tracker
 
 import android.graphics.RectF
 import android.util.Log
+import android.os.SystemClock
 import kotlin.math.hypot
 
 class OpenVocabTracker {
 
     companion object {
         private const val TAG = "OpenVocabTracker"
-        private const val OCCLUSION_TIMEOUT_MS = 6000L // Hold position for up to 6 seconds during grasp
+        const val OCCLUSION_TIMEOUT_MS = 9000L
         private const val HAND_PROXIMITY_THRESHOLD = 0.22f // Normalized distance between hand and target
+        const val SYNTHETIC_TARGET_TRACK_ID = 9999
     }
 
-    private var activeTargetLabel: String? = null
+    @Volatile private var activeTargetLabel: String? = null
     private var boundTrackId: Int? = null
     private var lastKnownBox: RectF? = null
     private var lastKnownDepth: Float = -1f
     private var lastSeenTimestamp: Long = 0L
     private var isUnderHandOcclusion: Boolean = false
 
-    fun setTarget(label: String, initialBox: RectF, initialDepth: Float = -1f) {
+    @Volatile private var liveTargetDetectedInLastFrame = false
+
+    fun setTarget(label: String, initialBox: RectF? = null, initialDepth: Float = -1f) {
         activeTargetLabel = label
         boundTrackId = null
         lastKnownBox = initialBox
         lastKnownDepth = initialDepth
-        lastSeenTimestamp = System.currentTimeMillis()
+        lastSeenTimestamp = SystemClock.elapsedRealtime()
         isUnderHandOcclusion = false
-        Log.i(TAG, "🎯 OpenVocab target set: '$label' at [${initialBox.centerX()}, ${initialBox.centerY()}], depth=${initialDepth}m")
+        liveTargetDetectedInLastFrame = false
+        Log.i(
+            TAG,
+            "Target tracking set: '$label' at ${initialBox?.let { "[${it.centerX()}, ${it.centerY()}]" } ?: "awaiting detection"}, " +
+                "depth=${initialDepth}m"
+        )
     }
 
     fun clearTarget() {
@@ -35,9 +44,22 @@ class OpenVocabTracker {
         lastKnownBox = null
         lastKnownDepth = -1f
         isUnderHandOcclusion = false
+        liveTargetDetectedInLastFrame = false
     }
 
     fun hasActiveTarget(): Boolean = activeTargetLabel != null
+    fun currentTargetLabel(): String? = activeTargetLabel
+    fun wasTargetDetectedInLastFrame(): Boolean = liveTargetDetectedInLastFrame
+
+    fun activateTarget(label: String) {
+        if (activeTargetLabel.equals(label, ignoreCase = true)) {
+            lastSeenTimestamp = SystemClock.elapsedRealtime()
+            isUnderHandOcclusion = false
+            liveTargetDetectedInLastFrame = false
+        } else {
+            setTarget(label)
+        }
+    }
 
     /**
      * Processes live detections with hand-occlusion resilience.
@@ -46,11 +68,27 @@ class OpenVocabTracker {
         liveDetections: List<TrackedDetection>,
         currentDepthMapDepthAtCenter: Float = -1f
     ): List<TrackedDetection> {
+        liveTargetDetectedInLastFrame = false
         val target = activeTargetLabel ?: return liveDetections
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
 
         val handDet = liveDetections.firstOrNull { it.classId >= 80 }
         val targetBox = lastKnownBox
+
+        if (targetBox == null) {
+            val matchedIndex = liveDetections.indexOfFirst {
+                it.classId < 80 && it.label.equals(target, ignoreCase = true)
+            }
+            if (matchedIndex == -1) return liveDetections
+
+            val matched = liveDetections[matchedIndex]
+            boundTrackId = matched.trackId
+            lastKnownBox = matched.boundingBox
+            lastKnownDepth = matched.depth
+            lastSeenTimestamp = now
+            liveTargetDetectedInLastFrame = true
+            return liveDetections
+        }
 
         // Check if hand is currently near the target's last known location
         val isHandNearby = if (handDet != null && targetBox != null) {
@@ -72,6 +110,7 @@ class OpenVocabTracker {
                 lastKnownBox = matched.boundingBox
                 if (matched.depth > 0) lastKnownDepth = matched.depth
                 isUnderHandOcclusion = false
+                liveTargetDetectedInLastFrame = true
 
                 val aliased = TrackedDetection(
                     trackId = matched.trackId,
@@ -106,6 +145,7 @@ class OpenVocabTracker {
                 lastKnownBox = candidate.boundingBox
                 if (candidate.depth > 0) lastKnownDepth = candidate.depth
                 isUnderHandOcclusion = false
+                liveTargetDetectedInLastFrame = true
 
                 Log.i(TAG, "✓ Re-associated '$target' to new YOLO track ID ${candidate.trackId}")
 
@@ -129,7 +169,7 @@ class OpenVocabTracker {
         // -------------------------------------------------------------
         val timeSinceSeen = now - lastSeenTimestamp
 
-        if (targetBox != null && (isHandNearby || timeSinceSeen < OCCLUSION_TIMEOUT_MS)) {
+        if (targetBox != null && shouldPersistTarget(timeSinceSeen, isHandNearby)) {
             if (isHandNearby && !isUnderHandOcclusion) {
                 isUnderHandOcclusion = true
                 Log.d(TAG, "✋ Target '$target' occluded by reaching hand -> holding spatial memory")
@@ -143,7 +183,7 @@ class OpenVocabTracker {
 
             // Emit persistent synthetic detection so haptic arbitrator keeps guiding the hand to the target
             val persistentTarget = TrackedDetection(
-                trackId = 9999,
+                trackId = SYNTHETIC_TARGET_TRACK_ID,
                 classId = 79,
                 label = target,
                 confidence = 0.85f,
@@ -156,4 +196,9 @@ class OpenVocabTracker {
 
         return liveDetections
     }
+
+    internal fun shouldPersistTarget(
+        timeSinceSeenMs: Long,
+        isHandNearby: Boolean = false
+    ): Boolean = isHandNearby || timeSinceSeenMs < OCCLUSION_TIMEOUT_MS
 }

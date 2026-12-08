@@ -22,8 +22,8 @@ class ExperimentGuidanceTest(unittest.TestCase):
         ]
         self.assertEqual(
             handleTargetNotVisible(2, "cup", visible),
-            "Cup is not currently in the field of view. There is a bottle on the right. "
-            "Move the camera towards it; the cup may be nearby. I will notify you when the cup is detected.",
+            "Cup not in view. There is a bottle on the right. "
+            "The cup may be nearby. Move the camera that way.",
         )
 
     def test_condition_two_without_reference_says_no_related_object(self):

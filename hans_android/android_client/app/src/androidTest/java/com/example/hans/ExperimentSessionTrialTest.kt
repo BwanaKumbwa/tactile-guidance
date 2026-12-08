@@ -156,6 +156,151 @@ class ExperimentSessionTrialTest {
         }
     }
 
+    @Test
+    fun automaticTrialEventsAreTimestampedIdempotentAndBoundToTheStartedTrial() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val participantId = "automatic_${UUID.randomUUID()}"
+        val sessionPreferences =
+            context.getSharedPreferences("experiment_session", Context.MODE_PRIVATE)
+        val sessionKeys = listOf("mode", "participant_id", "condition")
+        val previousSessionValues = sessionKeys.associateWith { sessionPreferences.all[it] }
+        val logPreferences =
+            context.getSharedPreferences("experiment_trial_logs", Context.MODE_PRIVATE)
+        val participantKeys = listOf(
+            "trials_$participantId",
+            "active_trial_$participantId",
+            "legacy_cleanup_$participantId"
+        )
+        val csv = File(context.filesDir, "experiment_logs/participant_$participantId.csv")
+
+        try {
+            ExperimentSession.startExperiment(context, participantId)
+            assertTrue(ExperimentSession.setCondition(context, 1))
+            val logger = ExperimentTrialLogger.forCurrentSession(context)!!
+
+            val requestTime = 1_700_000_000_000L
+            val firstDetectionTime = requestTime + 2_500L
+            assertTrue(logger.handleCommand("S", "bottle", eventTimestampMs = requestTime))
+            assertTrue(logger.recordAutomaticRecoverySuccess(
+                firstDetectionTime,
+                "bottle",
+                condition = 1,
+                trialNumber = 1
+            ))
+            assertTrue(logger.recordAutomaticRecoverySuccess(
+                firstDetectionTime + 8_000L,
+                "bottle",
+                condition = 1,
+                trialNumber = 1
+            ))
+
+            logger.handleCommand(
+                command = "Y",
+                targetObject = "bottle",
+                eventTimestampMs = requestTime + 4_000L,
+                expectedTarget = "bottle",
+                expectedTrialNumber = 1
+            )
+            logger.handleCommand("S", "cup", eventTimestampMs = requestTime + 5_000L)
+            assertEquals(2, ExperimentTrialLogger.activeTrialNumber(context, participantId))
+
+            logger.handleCommand(
+                command = "Y",
+                targetObject = "bottle",
+                eventTimestampMs = requestTime + 6_000L,
+                expectedTarget = "bottle",
+                expectedTrialNumber = 1
+            )
+            assertEquals(2, ExperimentTrialLogger.activeTrialNumber(context, participantId))
+            logger.handleCommand("Y", "cup", eventTimestampMs = requestTime + 7_000L)
+            assertNull(ExperimentTrialLogger.activeTrialNumber(context, participantId))
+
+            val rows = csv.readLines().drop(1).map { row ->
+                row.split(",").map { it.trim('"') }
+            }
+            assertEquals(2, rows.size)
+            assertEquals(ExperimentTrialLogger.formatTimestamp(requestTime), rows[0][4])
+            assertEquals(ExperimentTrialLogger.formatTimestamp(firstDetectionTime), rows[0][6])
+            assertEquals(ExperimentTrialLogger.formatTimestamp(requestTime + 4_000L), rows[0][10])
+            assertEquals(ExperimentTrialLogger.formatTimestamp(requestTime + 7_000L), rows[1][10])
+        } finally {
+            val editor = sessionPreferences.edit()
+            sessionKeys.forEach { key ->
+                when (val value = previousSessionValues[key]) {
+                    null -> editor.remove(key)
+                    is String -> editor.putString(key, value)
+                    is Int -> editor.putInt(key, value)
+                }
+            }
+            editor.commit()
+            logPreferences.edit().also { cleanup ->
+                participantKeys.forEach(cleanup::remove)
+            }.commit()
+            csv.delete()
+        }
+    }
+
+    @Test
+    fun conversationCsvIsSeparateAndIncludesTrialMetadataOnlyInExperimentMode() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val participantId = "conversation_${UUID.randomUUID()}"
+        val sessionPreferences =
+            context.getSharedPreferences("experiment_session", Context.MODE_PRIVATE)
+        val sessionKeys = listOf("mode", "participant_id", "condition")
+        val previousSessionValues = sessionKeys.associateWith { sessionPreferences.all[it] }
+        val trialPreferences =
+            context.getSharedPreferences("experiment_trial_logs", Context.MODE_PRIVATE)
+        val trialKeys = listOf(
+            "trials_$participantId",
+            "active_trial_$participantId",
+            "legacy_cleanup_$participantId"
+        )
+        val conversationCsv = File(
+            context.filesDir,
+            "experiment_logs/participant_${participantId}_conversation.csv"
+        )
+        val trialCsv = File(context.filesDir, "experiment_logs/participant_$participantId.csv")
+
+        try {
+            ExperimentSession.startExperiment(context, participantId)
+            ExperimentTrialLogger.forCurrentSession(context)!!
+                .handleCommand("S", "cup", eventTimestampMs = 1_700_000_000_000L)
+            val logger = ExperimentConversationCsv.forCurrentSession(context)!!
+            val entry = logger.captureEntry(
+                speaker = "user",
+                text = "I said, \"find cup\"",
+                epochMillis = 1_700_000_001_000L
+            )!!
+            logger.append(entry)
+
+            val rows = conversationCsv.readLines()
+            assertEquals(
+                "timestamp,participant_id,trial_number,condition,speaker,text",
+                rows.first()
+            )
+            assertTrue(rows[1].contains("\"1\",\"0\",\"user\",\"I said, \"\"find cup\"\"\""))
+            assertTrue(trialCsv.exists())
+
+            ExperimentSession.selectUsage(context)
+            assertNull(ExperimentConversationCsv.forCurrentSession(context))
+        } finally {
+            val editor = sessionPreferences.edit()
+            sessionKeys.forEach { key ->
+                when (val value = previousSessionValues[key]) {
+                    null -> editor.remove(key)
+                    is String -> editor.putString(key, value)
+                    is Int -> editor.putInt(key, value)
+                }
+            }
+            editor.commit()
+            trialPreferences.edit().also { cleanup ->
+                trialKeys.forEach(cleanup::remove)
+            }.commit()
+            conversationCsv.delete()
+            trialCsv.delete()
+        }
+    }
+
     private fun legacyRecord(
         participantId: String,
         condition: Int,

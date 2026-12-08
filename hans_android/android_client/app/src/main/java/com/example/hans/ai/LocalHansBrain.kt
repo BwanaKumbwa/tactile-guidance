@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import com.example.hans.ExperimentGuidanceMonitor
 import com.example.hans.ExperimentSession
+import com.example.hans.ml.tracker.OpenVocabTracker
 import com.example.hans.ml.tracker.TrackedDetection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,14 +33,22 @@ class LocalHansBrain(
     private val wideImageProvider: (suspend () -> Bitmap?)? = null,
     private val openVocabTargetSetter: ((String, RectF) -> Unit)? = null,
     private val diagnosticListener: ((String) -> Unit)? = null,
-    private val onGraspConfirmed: ((String) -> Unit)? = null,
-    private val onTargetSelected: ((String, Int, List<ExperimentGuidanceMonitor.VisibleObject>) -> Unit)? = null
+    private val onGraspConfirmed: ((String, Long, Int?) -> Unit)? = null,
+    private val onTargetSelected:
+        ((String, Int, List<ExperimentGuidanceMonitor.VisibleObject>, Long) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "LocalHansBrain"
         private const val MULTIPLE_TARGETS_NOT_ALLOWED =
             "Experiment mode supports one target at a time. Please request one object."
     }
+
+    private fun isGraspConfirmationPhrase(text: String): Boolean =
+        text.contains("got it") ||
+            text.contains("grasped") ||
+            text.contains("picked it up") ||
+            text.contains("have it") ||
+            text.contains("found it")
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -97,13 +106,31 @@ class LocalHansBrain(
         })
     }
 
-    suspend fun processUserSpeech(userText: String): String = withContext(Dispatchers.IO) {
+    suspend fun processUserSpeech(
+        userText: String,
+        eventTimestampMs: Long = System.currentTimeMillis(),
+        experimentTrialNumber: Int? = null
+    ): String = withContext(Dispatchers.IO) {
         val lowerText = userText.lowercase().trim()
         val experiment = ExperimentSession.current(context)
         if (experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
             containsMultipleTargetRequest(lowerText)
         ) {
             return@withContext MULTIPLE_TARGETS_NOT_ALLOWED
+        }
+
+        if (
+            experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
+            activeTarget != "none" &&
+            isGraspConfirmationPhrase(lowerText)
+        ) {
+            executeLocalTool(
+                "mark_grasped",
+                JSONObject(),
+                eventTimestampMs,
+                experimentTrialNumber
+            )
+            return@withContext ""
         }
 
         if (lowerText.contains("look around") || lowerText.contains("describe the room") || lowerText.contains("describe surroundings")) {
@@ -119,12 +146,16 @@ class LocalHansBrain(
                 .trim()
 
             if (potentialItem.isNotBlank() && matchValidTarget(potentialItem) == null) {
-                return@withContext performOpenVocabularyGrounding(potentialItem)
+                return@withContext performOpenVocabularyGrounding(potentialItem, eventTimestampMs)
             }
         }
 
         if (apiUrl.isBlank() || apiKey.isBlank()) {
-            return@withContext handleLocalFallbackCommand(userText)
+            return@withContext handleLocalFallbackCommand(
+                userText,
+                eventTimestampMs,
+                experimentTrialNumber
+            )
         }
 
         conversationHistory.put(JSONObject().apply {
@@ -132,10 +163,21 @@ class LocalHansBrain(
             put("content", userText)
         })
 
+        var experimentGraspConfirmed = false
         try {
-            val responseJson = callLlmEndpoint() ?: return@withContext handleLocalFallbackCommand(userText)
+            val responseJson = callLlmEndpoint()
+                ?: return@withContext handleLocalFallbackCommand(
+                    userText,
+                    eventTimestampMs,
+                    experimentTrialNumber
+                )
             val choice = responseJson.optJSONArray("choices")?.optJSONObject(0)
-            val message = choice?.optJSONObject("message") ?: return@withContext handleLocalFallbackCommand(userText)
+            val message = choice?.optJSONObject("message")
+                ?: return@withContext handleLocalFallbackCommand(
+                    userText,
+                    eventTimestampMs,
+                    experimentTrialNumber
+                )
 
             val toolCalls = message.optJSONArray("tool_calls")
 
@@ -164,18 +206,38 @@ class LocalHansBrain(
                 val name = function.getString("name")
                 val args = JSONObject(function.optString("arguments", "{}"))
 
-                val toolResult = executeLocalTool(name, args)
+                val toolResult = executeLocalTool(
+                    name,
+                    args,
+                    eventTimestampMs,
+                    experimentTrialNumber
+                )
+                if (name == "set_target" && experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
+                    activeTarget != "none" &&
+                    (toolResult.startsWith("Target ") || toolResult.isBlank())
+                ) {
+                    experimentTargetSelected = true
+                }
                 if (
                     name == "set_target" &&
+                    experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
                     activeTarget != "none" &&
-                    (toolResult.startsWith("Target ") || toolResult.startsWith("Found your "))
+                    (toolResult.startsWith("Target selected:") ||
+                        toolResult.startsWith("Target successfully set"))
                 ) {
-                    experimentTargetSelected = experiment.mode == ExperimentSession.Mode.EXPERIMENT
                     onTargetSelected?.invoke(
                         activeTarget,
                         experiment.condition ?: -1,
-                        visibleExperimentObjects()
+                        visibleExperimentObjects(),
+                        eventTimestampMs
                     )
+                }
+                if (
+                    name == "mark_grasped" &&
+                    experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
+                    toolResult.startsWith("Marked ")
+                ) {
+                    experimentGraspConfirmed = true
                 }
                 Log.d(TAG, "Tool '$name' executed -> $toolResult")
 
@@ -186,16 +248,19 @@ class LocalHansBrain(
                 })
             }
 
-            if (experimentTargetSelected && experiment.condition in setOf(1, 2)) {
-                return@withContext handleTargetNotVisible(experiment.condition!!)
-            }
+            if (experimentTargetSelected || experimentGraspConfirmed) return@withContext ""
 
             val finalJson = callLlmEndpoint()
             val finalMsg = finalJson?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             return@withContext extractCleanText(finalMsg) ?: "Done."
         } catch (e: Exception) {
             Log.w(TAG, "LLM Gateway error: ${e.message}")
-            return@withContext handleLocalFallbackCommand(userText)
+            if (experimentGraspConfirmed) return@withContext ""
+            return@withContext handleLocalFallbackCommand(
+                userText,
+                eventTimestampMs,
+                experimentTrialNumber
+            )
         }
     }
 
@@ -216,7 +281,12 @@ class LocalHansBrain(
         return response ?: "I was unable to describe the scene."
     }
 
-    private suspend fun performOpenVocabularyGrounding(itemName: String): String {
+    private suspend fun performOpenVocabularyGrounding(
+        itemName: String,
+        eventTimestampMs: Long
+    ): String {
+        if (itemName.isBlank()) return "Please specify a target object."
+
         val experiment = ExperimentSession.current(context)
         val recoveryCondition = experiment.condition?.takeIf {
             experiment.mode == ExperimentSession.Mode.EXPERIMENT && it in setOf(1, 2)
@@ -225,7 +295,12 @@ class LocalHansBrain(
             activeTarget = itemName
             targetList.clear()
             targetList.add(itemName)
-            onTargetSelected?.invoke(itemName, recoveryCondition, visibleExperimentObjects())
+            onTargetSelected?.invoke(
+                itemName,
+                recoveryCondition,
+                visibleExperimentObjects(),
+                eventTimestampMs
+            )
         }
 
         diagnosticListener?.invoke("Searching for $itemName...")
@@ -254,24 +329,28 @@ class LocalHansBrain(
                     val xmax = boxArray.getDouble(3).toFloat()
 
                     val targetRect = RectF(xmin, ymin, xmax, ymax)
+                    if (recoveryCondition != null) {
+                        return ""
+                    }
                     activeTarget = itemName
                     targetList.clear()
                     targetList.add(itemName)
-
                     openVocabTargetSetter?.invoke(itemName, targetRect)
-                    if (recoveryCondition != null) {
-                        val displayTarget = itemName.replaceFirstChar { it.uppercase() }
-                        val detectedObjects = visibleExperimentObjects() + ExperimentGuidanceMonitor.VisibleObject(
-                            label = itemName,
-                            confidence = 1f,
-                            centerX = targetRect.centerX(),
+                    val conditionZero = experiment.condition?.takeIf {
+                        experiment.mode == ExperimentSession.Mode.EXPERIMENT && it == 0
+                    }
+                    if (conditionZero != null) {
+                        onTargetSelected?.invoke(
+                            itemName,
+                            conditionZero,
+                            visibleExperimentObjects() + ExperimentGuidanceMonitor.VisibleObject(
+                                label = itemName,
+                                confidence = 1f,
+                                centerX = targetRect.centerX()
+                            ),
+                            eventTimestampMs
                         )
-                        onTargetSelected?.invoke(itemName, recoveryCondition, detectedObjects)
-                        return if (detectedObjects.none { it.isHand }) {
-                            "$displayTarget detected. Please bring your hand into view to begin guidance."
-                        } else {
-                            "$displayTarget detected."
-                        }
+                        return ""
                     }
                     return "Found your $itemName. Guiding you towards it."
                 }
@@ -281,13 +360,18 @@ class LocalHansBrain(
         }
 
         return if (recoveryCondition != null) {
-            handleTargetNotVisible(recoveryCondition)
+            ""
         } else {
             "I scanned the room, but I cannot see the $itemName right now."
         }
     }
 
-    private suspend fun executeLocalTool(name: String, args: JSONObject): String {
+    private suspend fun executeLocalTool(
+        name: String,
+        args: JSONObject,
+        eventTimestampMs: Long,
+        experimentTrialNumber: Int?
+    ): String {
         return when (name) {
             "set_target" -> {
                 val requested = args.optString("target_name", "").lowercase().trim()
@@ -306,7 +390,7 @@ class LocalHansBrain(
                         "Target successfully set to $matched."
                     }
                 } else {
-                    performOpenVocabularyGrounding(requested)
+                    performOpenVocabularyGrounding(requested, eventTimestampMs)
                 }
             }
 
@@ -340,7 +424,7 @@ class LocalHansBrain(
                     targetList.remove(prev)
                 }
                 activeTarget = if (targetList.isNotEmpty() && listMode == "ordered") targetList[0] else "none"
-                onGraspConfirmed?.invoke(prev)
+                onGraspConfirmed?.invoke(prev, eventTimestampMs, experimentTrialNumber)
                 if (prev != "none") "Marked $prev as grasped." else "Grasp confirmed."
             }
 
@@ -362,7 +446,9 @@ class LocalHansBrain(
         )
 
     private fun visibleExperimentObjects(): List<ExperimentGuidanceMonitor.VisibleObject> =
-        latestDetections.map { detection ->
+        latestDetections.filter {
+            it.trackId != OpenVocabTracker.SYNTHETIC_TARGET_TRACK_ID
+        }.map { detection ->
             ExperimentGuidanceMonitor.VisibleObject(
                 label = detection.label,
                 confidence = detection.confidence,
@@ -429,7 +515,11 @@ class LocalHansBrain(
         return dp[s1.length][s2.length]
     }
 
-    private suspend fun handleLocalFallbackCommand(text: String): String {
+    private suspend fun handleLocalFallbackCommand(
+        text: String,
+        eventTimestampMs: Long,
+        experimentTrialNumber: Int?
+    ): String {
         val lower = text.lowercase().trim()
 
         return when {
@@ -456,20 +546,31 @@ class LocalHansBrain(
                 val matched = matchValidTarget(item)
                 if (matched != null) {
                     activeTarget = matched
-                    "Looking for $matched."
+                    val experiment = ExperimentSession.current(context)
+                    if (experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
+                        onTargetSelected?.invoke(
+                            matched,
+                            experiment.condition ?: -1,
+                            visibleExperimentObjects(),
+                            eventTimestampMs
+                        )
+                        ""
+                    } else {
+                        "Looking for $matched."
+                    }
                 } else {
-                    performOpenVocabularyGrounding(item)
+                    performOpenVocabularyGrounding(item, eventTimestampMs)
                 }
             }
 
-            lower.contains("got it") || lower.contains("grasped") || lower.contains("picked it up") || lower.contains("have it") || lower.contains("found it") -> {
+            isGraspConfirmationPhrase(lower) -> {
                 val prev = activeTarget
                 if (prev != "none") {
                     graspedObjectsHistory.add(prev)
                     targetList.remove(prev)
                 }
                 activeTarget = if (targetList.isNotEmpty() && listMode == "ordered") targetList[0] else "none"
-                onGraspConfirmed?.invoke(prev)
+                onGraspConfirmed?.invoke(prev, eventTimestampMs, experimentTrialNumber)
                 if (prev != "none") "Grasped $prev." else "Grasp confirmed."
             }
 

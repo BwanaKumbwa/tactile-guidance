@@ -54,9 +54,12 @@ import okhttp3.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -99,6 +102,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     private val tracker: SortTracker get() = CvPipelineSingleton.tracker
     private val openVocabTracker = OpenVocabTracker()
     private val cvExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val conversationLogExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val isInferring = AtomicBoolean(false)
     private lateinit var wideCameraManager: WideCameraManager
     @Volatile private var isWideScanning = false
@@ -111,8 +115,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     // On-Device AI Brain (Direct LLM Client)
     private var localBrain: LocalHansBrain? = null
     private val experimentGuidanceMonitor = ExperimentGuidanceMonitor()
+    private val guidanceGeneration = AtomicLong(0)
+    private val latestHandVisible = AtomicBoolean(false)
+    @Volatile private var lastGuidanceTarget = "none"
+    @Volatile private var lastGuidanceMode: ExperimentSession.Mode? = null
+    @Volatile private var lastGuidanceCondition: Int? = null
+    private var wasHandVisibleForSpeech = false
+    @Volatile private var wasTargetLiveLastFrame = false
+    @Volatile private var recoverySuccessRecordedTrial: Int? = null
+    @Volatile private var lastTargetSelectionEvent: Pair<String, Long>? = null
     private val experimentCommandControls by lazy {
-        ExperimentCommandControls(this) { localBrain?.activeTarget ?: "NA" }
+        ExperimentCommandControls(
+            activity = this,
+            targetObject = { localBrain?.activeTarget ?: "NA" },
+            onTrialStarted = {
+                guidanceGeneration.incrementAndGet()
+                resetTargetNotificationsForTrial()
+            }
+        )
     }
 
     // Haptic Arbitration & Phone Vibrator
@@ -127,6 +147,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     private var speechRecognizer: SpeechRecognizer? = null
     private var speechIntent: Intent? = null
     private lateinit var tts: TextToSpeech
+    private lateinit var automaticSpeechQueue: AutomaticSpeechQueue
 
     // BLE Singletons
     private lateinit var braceletManager: BleManager
@@ -202,6 +223,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         }
 
         tts = TextToSpeech(this, this)
+        automaticSpeechQueue = AutomaticSpeechQueue { text, utteranceId ->
+            val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (result == TextToSpeech.ERROR) {
+                Log.e("HANS", "TTS rejected automatic utterance $utteranceId")
+                false
+            } else {
+                true
+            }
+        }
 
         findViewById<ConstraintLayout>(R.id.rootLayout).setBackgroundColor(Color.BLACK)
 
@@ -288,18 +318,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     Log.i("HANS_DIAG", statusText)
                 }
             },
-            onGraspConfirmed = { graspedItem ->
+            onGraspConfirmed = { graspedItem, eventTimestampMs, trialNumberAtUtterance ->
                 runOnUiThread {
+                    if (graspedItem != "none" && trialNumberAtUtterance != null) {
+                        try {
+                            ExperimentTrialLogger.forCurrentSession(this)?.handleCommand(
+                                command = "Y",
+                                targetObject = graspedItem,
+                                eventTimestampMs = eventTimestampMs,
+                                expectedTarget = graspedItem,
+                                expectedTrialNumber = trialNumberAtUtterance
+                            )
+                        } catch (error: IOException) {
+                            Log.e("HANS", "Could not record automatic trial success", error)
+                        }
+                    }
                     hapticArbitrator.sendGraspConfirmationPulse()
                     openVocabTracker.clearTarget()
+                    cancelQueuedExperimentGuidance()
                     val msg = if (graspedItem != "none") "Grasped $graspedItem." else "Grasp confirmed."
                     tvAiResponse.text = "AI: $msg"
                     tvStatus.text = "Status: Target completed"
-                    tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "GRASP_DONE")
+                    automaticSpeechQueue.enqueue(AutomaticSpeechQueue.Speech(msg))
                 }
             },
-            onTargetSelected = { target, condition, visibleObjects ->
-                experimentGuidanceMonitor.selectTarget(target, condition, visibleObjects)
+            onTargetSelected = { target, condition, visibleObjects, eventTimestampMs ->
+                beginTargetAcquisition(target, condition, visibleObjects, eventTimestampMs)
             }
         )
     }
@@ -521,35 +565,88 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     val trackedDetections = openVocabTracker.processFrame(rawTracked)
                     localBrain?.latestDetections = trackedDetections
 
+                    val activeTarget = localBrain?.activeTarget ?: "none"
+                    if (activeTarget == "none") {
+                        if (openVocabTracker.hasActiveTarget()) openVocabTracker.clearTarget()
+                    } else if (openVocabTracker.currentTargetLabel()
+                            ?.equals(activeTarget, ignoreCase = true) != true
+                    ) {
+                        openVocabTracker.activateTarget(activeTarget)
+                    }
+                    if (activeTarget != lastGuidanceTarget) {
+                        lastGuidanceTarget = activeTarget
+                        guidanceGeneration.incrementAndGet()
+                        wasTargetLiveLastFrame = false
+                        runOnUiThread { cancelQueuedExperimentGuidance() }
+                    }
+                    val handVisible = trackedDetections.any { it.classId >= 80 }
+                    latestHandVisible.set(handVisible)
+                    if (handVisible && !wasHandVisibleForSpeech) {
+                        runOnUiThread { cancelQueuedHandPrompt() }
+                    }
+                    wasHandVisibleForSpeech = handVisible
+                    val targetLive = openVocabTracker.wasTargetDetectedInLastFrame()
+                    if (targetLive) {
+                        runOnUiThread { cancelQueuedTargetLoss() }
+                    }
                     val experiment = ExperimentSession.current(this)
-                    val guidanceMessages = experimentGuidanceMonitor.update(
-                        activeTarget = localBrain?.activeTarget ?: "none",
+                    if (
+                        targetLive && !wasTargetLiveLastFrame &&
+                        experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
+                        experiment.condition in setOf(1, 2)
+                    ) {
+                        recordAutomaticRecoverySuccess(
+                            target = activeTarget,
+                            condition = experiment.condition ?: -1,
+                            eventTimestampMs = System.currentTimeMillis()
+                        )
+                    }
+                    wasTargetLiveLastFrame = targetLive
+                    if (
+                        experiment.mode != lastGuidanceMode ||
+                        experiment.condition != lastGuidanceCondition
+                    ) {
+                        lastGuidanceMode = experiment.mode
+                        lastGuidanceCondition = experiment.condition
+                        guidanceGeneration.incrementAndGet()
+                        runOnUiThread { cancelQueuedExperimentGuidance() }
+                    }
+                    val updateGeneration = guidanceGeneration.get()
+                    val guidanceNotifications = experimentGuidanceMonitor.update(
+                        activeTarget = activeTarget,
                         activeCondition = if (experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
                             experiment.condition ?: -1
                         } else {
                             -1
                         },
-                        visibleObjects = trackedDetections.map { detection ->
+                        visibleObjects = trackedDetections.filter {
+                            it.trackId != OpenVocabTracker.SYNTHETIC_TARGET_TRACK_ID
+                        }.map { detection ->
                             ExperimentGuidanceMonitor.VisibleObject(
                                 label = detection.label,
                                 confidence = detection.confidence,
                                 centerX = detection.boundingBox.centerX(),
                                 isHand = detection.classId >= 80
                             )
-                        }
+                        },
+                        elapsedRealtimeMs = SystemClock.elapsedRealtime()
                     )
-                    if (guidanceMessages.isNotEmpty()) {
+                    if (guidanceNotifications.isNotEmpty()) {
                         runOnUiThread {
-                            val message = guidanceMessages.joinToString(" ")
-                            tvAiResponse.text = "AI: $message"
-                            if (::tts.isInitialized) {
-                                tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "EXPERIMENT_GUIDANCE")
+                            val currentExperiment = ExperimentSession.current(this)
+                            if (
+                                guidanceGeneration.get() != updateGeneration ||
+                                localBrain?.activeTarget != activeTarget ||
+                                currentExperiment.mode != experiment.mode ||
+                                currentExperiment.condition != experiment.condition
+                            ) {
+                                return@runOnUiThread
                             }
+                            enqueueExperimentNotifications(guidanceNotifications, updateGeneration)
                         }
                     }
 
                     // 5. Local Haptic Navigation
-                    val activeTarget = localBrain?.activeTarget ?: "none"
                     val intensities = loadIntensityMap()
 
                     val guidanceState = hapticArbitrator.updateNavigation(
@@ -703,8 +800,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
 
     override fun onDestroy() {
         stopAllHaptics()
+        if (::automaticSpeechQueue.isInitialized) automaticSpeechQueue.interrupt()
         super.onDestroy()
         cvExecutor.shutdown()
+        conversationLogExecutor.shutdown()
         try {
             arSession?.close()
             arSession = null
@@ -757,10 +856,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         if (status == TextToSpeech.SUCCESS) {
             tts.language = Locale.US
             tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { restartListening() }
+                override fun onStart(utteranceId: String?) {
+                    val text = automaticSpeechQueue.onSpeechStarted(utteranceId)
+                    if (text != null) {
+                        logConversationTurn("system", text, System.currentTimeMillis())
+                    }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        automaticSpeechQueue.onSpeechFinished(utteranceId)
+                        restartListening()
+                    }
+                }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { restartListening() }
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        automaticSpeechQueue.onSpeechFinished(utteranceId)
+                        restartListening()
+                    }
+                }
             })
         }
     }
@@ -785,7 +899,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 MotionEvent.ACTION_DOWN -> {
                     touchDownTime = SystemClock.uptimeMillis()
 
-                    if (::tts.isInitialized && tts.isSpeaking) {
+                    if (
+                        ::tts.isInitialized &&
+                        ::automaticSpeechQueue.isInitialized &&
+                        automaticSpeechQueue.interrupt()
+                    ) {
                         tts.stop()
                         tvAiResponse.text = "AI: (Interrupted)"
                     }
@@ -864,10 +982,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                         resetPttButton()
 
                         if (!matches.isNullOrEmpty()) {
-                            val spokenText = matches[0].lowercase().trim()
+                            val recognizedText = matches[0].trim()
+                            val spokenText = recognizedText.lowercase()
                             if (spokenText.isNotBlank()) {
+                                val eventTimestampMs = System.currentTimeMillis()
+                                val session = ExperimentSession.current(this@MainActivity)
+                                val trialNumber = session.participantId?.let {
+                                    ExperimentTrialLogger.activeTrialNumber(this@MainActivity, it)
+                                }
+                                val conversationWriteReady = CountDownLatch(1)
+                                logConversationTurn(
+                                    speaker = "user",
+                                    text = recognizedText,
+                                    timestampMs = eventTimestampMs,
+                                    writeReady = conversationWriteReady,
+                                    trialNumberOverride = trialNumber?.toString()
+                                )
                                 runOnUiThread { tvAiResponse.text = "You: \"$spokenText\"" }
-                                handleUserQuery(spokenText)
+                                handleUserQuery(
+                                    spokenText,
+                                    eventTimestampMs,
+                                    trialNumber
+                                ) {
+                                    conversationWriteReady.countDown()
+                                }
                             } else {
                                 restartListening()
                             }
@@ -950,24 +1088,40 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     // =================================================================
     // ON-DEVICE LLM QUERY HANDLER
     // =================================================================
-    private fun handleUserQuery(spokenText: String) {
-        val brain = localBrain ?: return
+    private fun handleUserQuery(
+        spokenText: String,
+        eventTimestampMs: Long,
+        trialNumberAtUtterance: Int?,
+        onFinished: () -> Unit
+    ) {
+        val brain = localBrain
+        if (brain == null) {
+            onFinished()
+            return
+        }
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                var answer = brain.processUserSpeech(spokenText)
+                var answer = brain.processUserSpeech(
+                    spokenText,
+                    eventTimestampMs,
+                    trialNumberAtUtterance
+                )
 
                 withContext(Dispatchers.Main) {
+                    if (ExperimentSession.current(this@MainActivity).mode == ExperimentSession.Mode.EXPERIMENT) {
+                        answer = answer.replace(ExperimentGuidanceMonitor.HAND_PROMPT, "").trim()
+                    }
                     when {
                         answer.contains("[SPEED:SLOW]") -> { tts.setSpeechRate(0.5f); answer = answer.replace("[SPEED:SLOW]", "") }
                         answer.contains("[SPEED:NORMAL]") -> { tts.setSpeechRate(1.0f); answer = answer.replace("[SPEED:NORMAL]", "") }
                         answer.contains("[SPEED:FAST]") -> { tts.setSpeechRate(1.5f); answer = answer.replace("[SPEED:FAST]", "") }
                     }
 
-                    tvAiResponse.text = "AI: $answer"
-                    val params = Bundle()
-                    params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "TTS_REPLY")
-                    tts.speak(answer, TextToSpeech.QUEUE_FLUSH, params, "TTS_REPLY")
+                    if (answer.isNotBlank()) {
+                        tvAiResponse.text = "AI: $answer"
+                        automaticSpeechQueue.enqueue(AutomaticSpeechQueue.Speech(answer))
+                    }
                 }
             } catch (e: Exception) {
                 Log.e("HANS", "Query error", e)
@@ -975,6 +1129,40 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     tvAiResponse.text = "AI: Error analyzing query."
                     restartListening()
                 }
+            } finally {
+                onFinished()
+            }
+        }
+    }
+
+    private fun logConversationTurn(
+        speaker: String,
+        text: String,
+        timestampMs: Long,
+        writeReady: CountDownLatch? = null,
+        trialNumberOverride: String? = null
+    ) {
+        if (ExperimentSession.current(this).mode != ExperimentSession.Mode.EXPERIMENT) {
+            writeReady?.countDown()
+            return
+        }
+        conversationLogExecutor.execute {
+            try {
+                writeReady?.await()
+                val logger = ExperimentConversationCsv.forCurrentSession(this)
+                    ?: return@execute
+                val entry = logger.captureEntry(
+                    speaker,
+                    text,
+                    timestampMs,
+                    trialNumberOverride
+                ) ?: return@execute
+                logger.append(entry)
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                Log.e("HANS", "Interrupted while saving experiment conversation", error)
+            } catch (error: IOException) {
+                Log.e("HANS", "Could not append experiment conversation log", error)
             }
         }
     }
@@ -1005,9 +1193,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                         if (jsonObj.has("tts_command")) {
                             val msg = jsonObj.getString("tts_command")
                             runOnUiThread {
-                                val params = Bundle()
-                                params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "TTS_CMD")
-                                tts.speak(msg, TextToSpeech.QUEUE_ADD, params, "TTS_CMD")
+                                automaticSpeechQueue.enqueue(AutomaticSpeechQueue.Speech(msg))
                             }
                         }
 
@@ -1119,5 +1305,176 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 setting.background = rectangleSelected
             }
         }
+    }
+
+    private fun cancelQueuedHandPrompt() {
+        if (::automaticSpeechQueue.isInitialized) {
+            automaticSpeechQueue.cancel(HAND_PROMPT_TAG) {
+                if (::tts.isInitialized) tts.stop()
+            }
+        }
+    }
+
+    private fun cancelQueuedExperimentGuidance() {
+        cancelQueuedHandPrompt()
+        if (::automaticSpeechQueue.isInitialized) {
+            listOf(
+                TARGET_CONFIRMATION_TAG,
+                INITIAL_RECOVERY_TAG,
+                TARGET_DETECTION_TAG,
+            ).forEach { tag ->
+                automaticSpeechQueue.cancel(tag) {
+                    if (::tts.isInitialized) tts.stop()
+                }
+            }
+            cancelQueuedTargetLoss()
+        }
+    }
+
+    private fun cancelQueuedTargetLoss() {
+        if (::automaticSpeechQueue.isInitialized) {
+            automaticSpeechQueue.cancel(TARGET_LOSS_TAG) {
+                if (::tts.isInitialized) tts.stop()
+            }
+        }
+    }
+
+    private fun recordAutomaticRecoverySuccess(
+        target: String,
+        condition: Int,
+        eventTimestampMs: Long
+    ) {
+        val session = ExperimentSession.current(this)
+        val participantId = session.participantId ?: return
+        val trialNumber = ExperimentTrialLogger.activeTrialNumber(this, participantId) ?: return
+        if (recoverySuccessRecordedTrial == trialNumber) return
+
+        try {
+            val recorded = ExperimentTrialLogger.forCurrentSession(this)
+                ?.recordAutomaticRecoverySuccess(
+                    eventTimestampMs = eventTimestampMs,
+                    targetObject = target,
+                    condition = condition,
+                    trialNumber = trialNumber
+                ) ?: false
+            if (recorded) recoverySuccessRecordedTrial = trialNumber
+        } catch (error: IOException) {
+            Log.e("HANS", "Could not record automatic recovery success", error)
+        }
+    }
+
+    private fun beginTargetAcquisition(
+        target: String,
+        condition: Int,
+        visibleObjects: List<ExperimentGuidanceMonitor.VisibleObject>,
+        eventTimestampMs: Long,
+        startTrial: Boolean = true
+    ) {
+        val selectionEvent = target.lowercase(Locale.ROOT) to eventTimestampMs
+        if (lastTargetSelectionEvent == selectionEvent) return
+        lastTargetSelectionEvent = selectionEvent
+
+        val experiment = ExperimentSession.current(this)
+        if (startTrial && experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
+            val participantId = experiment.participantId
+            val previousTrialNumber = participantId?.let {
+                ExperimentTrialLogger.activeTrialNumber(this, it)
+            }
+            try {
+                ExperimentTrialLogger.forCurrentSession(this)?.handleCommand(
+                    command = "S",
+                    targetObject = target,
+                    eventTimestampMs = eventTimestampMs
+                )
+            } catch (error: IOException) {
+                Log.e("HANS", "Could not start trial for accepted target", error)
+            }
+            val currentTrialNumber = participantId?.let {
+                ExperimentTrialLogger.activeTrialNumber(this, it)
+            }
+            if (currentTrialNumber != previousTrialNumber) {
+                recoverySuccessRecordedTrial = null
+            }
+        }
+
+        openVocabTracker.activateTarget(target)
+        wasTargetLiveLastFrame = false
+        guidanceGeneration.incrementAndGet()
+        val generation = guidanceGeneration.get()
+        lastGuidanceTarget = target
+        lastGuidanceMode = experiment.mode
+        lastGuidanceCondition = condition
+        latestHandVisible.set(visibleObjects.any { it.isHand })
+        cancelQueuedExperimentGuidance()
+        val notifications = experimentGuidanceMonitor.selectTarget(target, condition, visibleObjects)
+        enqueueExperimentNotifications(notifications, generation, prioritize = true)
+    }
+
+    private fun resetTargetNotificationsForTrial() {
+        val target = localBrain?.activeTarget ?: return
+        val experiment = ExperimentSession.current(this)
+        if (target == "none" || experiment.mode != ExperimentSession.Mode.EXPERIMENT) return
+
+        val visibleObjects = localBrain?.latestDetections.orEmpty().filter {
+            it.trackId != OpenVocabTracker.SYNTHETIC_TARGET_TRACK_ID
+        }.map { detection ->
+            ExperimentGuidanceMonitor.VisibleObject(
+                label = detection.label,
+                confidence = detection.confidence,
+                centerX = detection.boundingBox.centerX(),
+                isHand = detection.classId >= 80
+            )
+        }
+        wasTargetLiveLastFrame = false
+        beginTargetAcquisition(
+            target,
+            experiment.condition ?: -1,
+            visibleObjects,
+            System.currentTimeMillis(),
+            startTrial = false
+        )
+    }
+
+    private fun enqueueExperimentNotifications(
+        notifications: List<ExperimentGuidanceMonitor.Notification>,
+        generation: Long,
+        prioritize: Boolean = false
+    ) {
+        if (!::automaticSpeechQueue.isInitialized || notifications.isEmpty()) return
+        val expectedTarget = experimentGuidanceMonitor.currentTarget()
+        val speeches = notifications.map { notification ->
+            val tag = when (notification.type) {
+                ExperimentGuidanceMonitor.NotificationType.TARGET_CONFIRMATION -> TARGET_CONFIRMATION_TAG
+                ExperimentGuidanceMonitor.NotificationType.INITIAL_RECOVERY -> INITIAL_RECOVERY_TAG
+                ExperimentGuidanceMonitor.NotificationType.TARGET_DETECTED -> TARGET_DETECTION_TAG
+                ExperimentGuidanceMonitor.NotificationType.HAND_PROMPT -> HAND_PROMPT_TAG
+                ExperimentGuidanceMonitor.NotificationType.TARGET_LOST -> TARGET_LOSS_TAG
+            }
+            AutomaticSpeechQueue.Speech(
+                text = notification.message,
+                tag = tag,
+                isValid = {
+                    guidanceGeneration.get() == generation &&
+                        localBrain?.activeTarget?.equals(expectedTarget, ignoreCase = true) == true &&
+                        (notification.type != ExperimentGuidanceMonitor.NotificationType.HAND_PROMPT ||
+                            !latestHandVisible.get()) &&
+                        experimentGuidanceMonitor.isNotificationCurrent(notification)
+                }
+            )
+        }
+        automaticSpeechQueue.enqueueAll(speeches, priority = prioritize)
+        runOnUiThread {
+            if (guidanceGeneration.get() == generation) {
+                tvAiResponse.text = "AI: ${notifications.joinToString(" ") { it.message }}"
+            }
+        }
+    }
+
+    companion object {
+        private const val TARGET_CONFIRMATION_TAG = "experiment-target-confirmation"
+        private const val INITIAL_RECOVERY_TAG = "experiment-initial-recovery"
+        private const val HAND_PROMPT_TAG = "experiment-hand-prompt"
+        private const val TARGET_DETECTION_TAG = "experiment-target-detection"
+        private const val TARGET_LOSS_TAG = "experiment-target-loss"
     }
 }

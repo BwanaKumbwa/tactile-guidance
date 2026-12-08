@@ -43,19 +43,27 @@ class ExperimentTrialLogger private constructor(
     }
 
     @Throws(IOException::class)
-    fun handleCommand(command: String, targetObject: String = "NA"): Boolean {
+    fun handleCommand(
+        command: String,
+        targetObject: String = "NA",
+        onTrialStarted: () -> Unit = {},
+        eventTimestampMs: Long = System.currentTimeMillis(),
+        expectedTarget: String? = null,
+        expectedCondition: Int? = null,
+        expectedTrialNumber: Int? = null
+    ): Boolean {
         synchronized(ExperimentSession.stateLock) {
             val normalized = command.trim().uppercase(Locale.ROOT)
             if (normalized.length != 1) return false
 
             when (normalized[0]) {
-                'S' -> startTrial(targetObject)
-                'R' -> recordRecoverySuccess()
+                'S' -> if (startTrial(targetObject, eventTimestampMs)) onTrialStarted()
+                'R' -> recordRecoverySuccess(eventTimestampMs, expectedTarget, expectedCondition)
                 'T' -> incrementWrongTargetCount()
                 'O' -> incrementOvershootCount()
-                'Y' -> endTrial("success")
-                'N' -> endTrial("participant_failure")
-                'F' -> endTrial("system_failure")
+                'Y' -> endTrial("success", eventTimestampMs, expectedTrialNumber, expectedTarget)
+                'N' -> endTrial("participant_failure", eventTimestampMs)
+                'F' -> endTrial("system_failure", eventTimestampMs)
                 'C' -> closeSession()
                 else -> return false
             }
@@ -63,10 +71,26 @@ class ExperimentTrialLogger private constructor(
         }
     }
 
-    private fun startTrial(targetObject: String) {
+    @Throws(IOException::class)
+    fun recordAutomaticRecoverySuccess(
+        eventTimestampMs: Long,
+        targetObject: String,
+        condition: Int,
+        trialNumber: Int
+    ): Boolean = synchronized(ExperimentSession.stateLock) {
+        if (condition !in setOf(1, 2)) return@synchronized false
+        recordRecoverySuccess(
+            eventTimestampMs = eventTimestampMs,
+            expectedTarget = targetObject,
+            expectedCondition = condition,
+            expectedTrialNumber = trialNumber
+        )
+    }
+
+    private fun startTrial(targetObject: String, eventTimestampMs: Long): Boolean {
         if (activeRecord() != null) {
             Log.w(TAG, "A trial is already active")
-            return
+            return false
         }
 
         val condition = ExperimentSession.current(appContext).condition ?: 0
@@ -75,20 +99,37 @@ class ExperimentTrialLogger private constructor(
             condition = condition,
             trialNumber = (records.maxOfOrNull { it.trialNumber } ?: 0) + 1,
             targetObject = targetObject.takeUnless { it.isBlank() || it.equals("none", true) } ?: "NA",
-            trialStartTime = timestamp()
+            trialStartTime = formatTimestamp(eventTimestampMs)
         )
         records.add(record)
         activeTrialNumber = record.trialNumber
         persist()
         Log.i(TAG, "Trial ${record.trialNumber} started")
+        return true
     }
 
-    private fun recordRecoverySuccess() {
-        val record = activeRecord() ?: return commandWithoutTrial('R')
+    private fun recordRecoverySuccess(
+        eventTimestampMs: Long,
+        expectedTarget: String?,
+        expectedCondition: Int?,
+        expectedTrialNumber: Int? = null
+    ): Boolean {
+        val record = activeRecord()
+        if (record == null) {
+            commandWithoutTrial('R')
+            return false
+        }
+        if (expectedTrialNumber != null && record.trialNumber != expectedTrialNumber) return false
+        if (expectedTarget != null && !record.targetObject.equals(expectedTarget, ignoreCase = true)) {
+            return false
+        }
+        if (expectedCondition != null && record.condition != expectedCondition) return false
+        if (record.recoverySuccess) return true
         record.recoverySuccess = true
-        record.recoverySuccessTime = timestamp()
+        record.recoverySuccessTime = formatTimestamp(eventTimestampMs)
         persist()
         Log.i(TAG, "Recovery success recorded")
+        return true
     }
 
     private fun incrementWrongTargetCount() {
@@ -105,10 +146,23 @@ class ExperimentTrialLogger private constructor(
         Log.i(TAG, "Overshoot count: ${record.overshootCount}")
     }
 
-    private fun endTrial(outcome: String) {
+    private fun endTrial(
+        outcome: String,
+        eventTimestampMs: Long,
+        expectedTrialNumber: Int? = null,
+        expectedTarget: String? = null
+    ) {
         val record = activeRecord() ?: return commandWithoutTrial(outcome.first())
+        if (expectedTrialNumber != null && record.trialNumber != expectedTrialNumber) {
+            Log.w(TAG, "Command ${outcome.first()} ignored: active trial changed")
+            return
+        }
+        if (expectedTarget != null && !record.targetObject.equals(expectedTarget, ignoreCase = true)) {
+            Log.w(TAG, "Command ${outcome.first()} ignored: target does not match active trial")
+            return
+        }
         record.outcome = outcome
-        record.trialEndTime = timestamp()
+        record.trialEndTime = formatTimestamp(eventTimestampMs)
         activeTrialNumber = NO_ACTIVE_TRIAL
         persist()
         Log.i(TAG, "Trial ${record.trialNumber} ended: $outcome")
@@ -303,6 +357,16 @@ class ExperimentTrialLogger private constructor(
             return ExperimentTrialLogger(context.applicationContext, participantId)
         }
 
+        internal fun activeTrialNumber(context: Context, participantId: String): Int? =
+            synchronized(ExperimentSession.stateLock) {
+                val preferences = context.getSharedPreferences(
+                    PREFERENCES_NAME,
+                    Context.MODE_PRIVATE
+                )
+                preferences.getInt("active_trial_$participantId", NO_ACTIVE_TRIAL)
+                    .takeIf { it != NO_ACTIVE_TRIAL }
+            }
+
         internal fun hasActiveTrial(context: Context, participantId: String): Boolean =
             synchronized(ExperimentSession.stateLock) {
                 val preferences = context.getSharedPreferences(
@@ -355,10 +419,10 @@ class ExperimentTrialLogger private constructor(
             }
         }
 
-        private fun timestamp(): String {
+        internal fun formatTimestamp(epochMillis: Long): String {
             val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             format.timeZone = TimeZone.getTimeZone("UTC")
-            return format.format(Date())
+            return format.format(Date(epochMillis))
         }
 
         private fun csvEscape(value: String): String =
