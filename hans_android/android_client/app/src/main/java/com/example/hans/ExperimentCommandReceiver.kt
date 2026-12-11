@@ -11,7 +11,8 @@ class ExperimentCommandReceiver(
     private val targetObject: () -> String,
     private val onClose: () -> Unit,
     private val onTrialStarted: () -> Unit = {},
-    private val onParticipantReset: () -> Unit = {}
+    private val onParticipantReset: () -> Unit = {},
+    private val onTrialEnded: (String) -> Unit = {}
 ) : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val command = intent.getStringExtra(EXTRA_COMMAND)
@@ -43,7 +44,8 @@ class ExperimentCommandReceiver(
                 noteToken = intent.getStringExtra(EXTRA_NOTE_TOKEN),
                 expectedParticipantId =
                     intent.getStringExtra(EXTRA_PARTICIPANT_ID),
-                onParticipantReset = onParticipantReset
+                onParticipantReset = onParticipantReset,
+                onTrialEnded = onTrialEnded
             )
             if (!accepted) {
                 Log.w(TAG, "Experiment command rejected: $command")

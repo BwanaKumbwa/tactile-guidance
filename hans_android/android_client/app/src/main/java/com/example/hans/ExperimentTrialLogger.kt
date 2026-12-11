@@ -24,6 +24,7 @@ class ExperimentTrialLogger private constructor(
     private val activePlannedTrialKey = "active_planned_trial_$participantId"
     private val invalidTargetCountKey = "invalid_target_count_$participantId"
     private val progressionGenerationKey = "progression_generation_$participantId"
+    private val stateRevisionKey = "state_revision_$participantId"
     private val legacyCleanupKey = "legacy_cleanup_$participantId"
     private val logDirectory = File(context.filesDir, "experiment_logs")
     private val csv = AtomicFile(
@@ -40,11 +41,21 @@ class ExperimentTrialLogger private constructor(
     private val records = consolidateRecords(loadRecords())
     private var activePlannedTrial = preferences.getString(activePlannedTrialKey, null)
     private var progressionGeneration = preferences.getInt(progressionGenerationKey, 0)
+    private var stateRevision = preferences.getLong(stateRevisionKey, 0L)
 
     init {
-        persist()
+        reconcileActiveTrialPointer()
+        persist(advanceRevision = false)
         if (cleanupLegacyCsvs) cleanupLegacyCsvFiles()
         Log.i(TAG, "Experiment CSV: ${csv.baseFile.absolutePath}")
+        activeRecord()?.let {
+            Log.i(
+                TAG,
+                "ACTIVE TRIAL RESTORED: participant=${it.participantId}, " +
+                    "condition=${it.condition}, " +
+                    "condition_trial_number=${it.conditionTrialNumber}"
+            )
+        }
     }
 
     @Throws(IOException::class)
@@ -59,7 +70,8 @@ class ExperimentTrialLogger private constructor(
         note: String? = null,
         noteToken: String? = null,
         expectedParticipantId: String? = null,
-        onParticipantReset: () -> Unit = {}
+        onParticipantReset: () -> Unit = {},
+        onTrialEnded: (String) -> Unit = {}
     ): Boolean {
         synchronized(ExperimentSession.stateLock) {
             val normalized = command.trim().uppercase(Locale.ROOT)
@@ -80,15 +92,36 @@ class ExperimentTrialLogger private constructor(
                 'R' -> recordRecoverySuccess(eventTimestampMs, expectedTarget, expectedCondition)
                 'T' -> incrementWrongTargetCount()
                 'O' -> incrementOvershootCount()
-                'Y' -> return endTrial(
-                    "success",
-                    eventTimestampMs,
-                    expectedConditionTrialNumber,
-                    expectedTarget,
-                    expectedCondition
-                )
-                'N' -> return endTrial("participant_failure", eventTimestampMs)
-                'F' -> return endTrial("technical_failure", eventTimestampMs)
+                'Y' -> {
+                    val ended = endTrial(
+                        "success",
+                        eventTimestampMs,
+                        expectedConditionTrialNumber,
+                        expectedTarget,
+                        expectedCondition,
+                        if (expectedTarget != null) "automatic_success" else "manual_success"
+                    )
+                    if (ended) onTrialEnded("success")
+                    return ended
+                }
+                'N' -> {
+                    val ended = endTrial(
+                        "participant_failure",
+                        eventTimestampMs,
+                        transitionReason = "manual_participant_failure"
+                    )
+                    if (ended) onTrialEnded("participant_failure")
+                    return ended
+                }
+                'F' -> {
+                    val ended = endTrial(
+                        "technical_failure",
+                        eventTimestampMs,
+                        transitionReason = "manual_technical_failure"
+                    )
+                    if (ended) onTrialEnded("technical_failure")
+                    return ended
+                }
                 'C' -> closeSession()
                 else -> return false
             }
@@ -106,8 +139,25 @@ class ExperimentTrialLogger private constructor(
     @Throws(IOException::class)
     fun acceptTarget(targetObject: String, eventTimestampMs: Long): TargetAcceptance =
         synchronized(ExperimentSession.stateLock) {
-            if (activeRecord() != null || pendingNoteRecord() != null) {
-                val message = if (pendingNoteRecord() != null) {
+            val active = activeRecord()
+            val pendingNote = pendingNoteRecord()
+            if (active != null || pendingNote != null) {
+                if (active != null &&
+                    targetObject.equals(active.acceptedTargetObject, ignoreCase = true)
+                ) {
+                    Log.i(
+                        TAG,
+                        "ACTIVE TRIAL TARGET RESELECTED: participant=$participantId, " +
+                            "condition=${active.condition}, " +
+                            "condition_trial_number=${active.conditionTrialNumber}"
+                    )
+                    return@synchronized TargetAcceptance(
+                        accepted = true,
+                        message = "",
+                        trial = design.trial(active.condition, active.conditionTrialNumber)
+                    )
+                }
+                val message = if (pendingNote != null) {
                     "Save the note for the completed trial before starting another trial."
                 } else {
                     "A trial is already active."
@@ -241,6 +291,10 @@ class ExperimentTrialLogger private constructor(
         records.add(record)
         activePlannedTrial = plannedTrialKey(record.condition, record.conditionTrialNumber)
         persist()
+        Log.i(TAG, "ACTIVE TRIAL SET")
+        Log.i(TAG, "Participant: ${record.participantId}")
+        Log.i(TAG, "Condition: ${record.condition}")
+        Log.i(TAG, "Condition trial: ${record.conditionTrialNumber}")
         Log.i(TAG, "TRIAL STARTED: ${record.trialStartTime}")
         Log.i(TAG, "Target accepted: ${record.acceptedTargetObject}")
         return true
@@ -248,18 +302,73 @@ class ExperimentTrialLogger private constructor(
 
     private fun nextTrialSlot(): PlannedExperimentTrial? {
         if (pendingNoteRecord() != null) return null
-        return ExperimentDesign.nextTrial(
-            design,
-            records.asSequence()
-                .filter { it.progressionGeneration == progressionGeneration }
-                .map {
-                    TrialProgress(
-                        condition = it.condition,
-                        conditionTrialNumber = it.conditionTrialNumber,
-                        outcome = it.outcome
-                    )
+        val next = nextUncompletedPlannedTrial() ?: return null
+        val key = plannedTrialKey(next.condition, next.conditionTrialNumber)
+        return next.takeIf {
+            records.none { record ->
+                record.progressionGeneration == progressionGeneration &&
+                    plannedTrialKey(record.condition, record.conditionTrialNumber) == key &&
+                    record.outcome.isBlank()
+            }
+        }
+    }
+
+    private fun nextUncompletedPlannedTrial(): PlannedExperimentTrial? {
+        val currentRecords = records
+            .asSequence()
+            .filter { it.progressionGeneration == progressionGeneration }
+            .associateBy { plannedTrialKey(it.condition, it.conditionTrialNumber) }
+        return design.trialsInSessionOrder().firstOrNull { planned ->
+            val record = currentRecords[plannedTrialKey(
+                planned.condition,
+                planned.conditionTrialNumber
+            )]
+            record == null || record.outcome.isBlank()
+        }
+    }
+
+    internal fun allPlannedTrialsComplete(): Boolean = synchronized(ExperimentSession.stateLock) {
+        refreshProgressionState()
+        nextUncompletedPlannedTrial() == null
+    }
+
+    private fun logProgressionDecision(nextUncompleted: PlannedExperimentTrial?) {
+        val complete = nextUncompleted == null
+        val conditionIndex = nextUncompleted?.let { design.conditionOrder.indexOf(it.condition) }
+            ?: design.conditionOrder.size
+        val completedCount = records.count {
+            it.progressionGeneration == progressionGeneration && it.outcome.isNotBlank()
+        }
+        val persistedRecordCount = records.count {
+            it.progressionGeneration == progressionGeneration
+        }
+        val totalTrialCount = design.trialsByCondition.values.sumOf { it.size }
+        val conditionTrialCount = nextUncompleted
+            ?.let { design.trialsByCondition.getValue(it.condition).size }
+            ?: 0
+        val selectedCondition = ExperimentSession.current(appContext).condition
+        Log.i(
+            TAG,
+            "PROGRESSION CHECK: participant=$participantId, " +
+                "source=SharedPreferences[$storageKey], " +
+                "generation=$progressionGeneration, " +
+                "active_pointer=${activePlannedTrial ?: "none"}, " +
+                "selected_condition=${selectedCondition ?: "none"}, " +
+                "current_condition_index=$conditionIndex, " +
+                "current_condition_trial_number=${nextUncompleted?.conditionTrialNumber ?: 0}, " +
+                "total_conditions=${design.conditionOrder.size}, " +
+                "total_trials_in_current_condition=$conditionTrialCount, " +
+                "persisted_trial_record_count=$persistedRecordCount, " +
+                "completed_trial_count=$completedCount, " +
+                "total_planned_trial_count=$totalTrialCount, " +
+                "all_trials_complete=$complete, " +
+                "csv_is_projection=true, " +
+                "completion_flag_source=" +
+                if (complete) {
+                    "all_planned_records_have_terminal_outcomes_in_current_generation"
+                } else {
+                    "first_missing_or_unfinished_record_in_current_generation"
                 }
-                .toList()
         )
     }
 
@@ -328,7 +437,8 @@ class ExperimentTrialLogger private constructor(
         eventTimestampMs: Long,
         expectedConditionTrialNumber: Int? = null,
         expectedTarget: String? = null,
-        expectedCondition: Int? = null
+        expectedCondition: Int? = null,
+        transitionReason: String
     ): Boolean {
         val record = activeRecord() ?: run {
             commandWithoutTrial(outcome.first())
@@ -360,6 +470,7 @@ class ExperimentTrialLogger private constructor(
         record.noteToken = UUID.randomUUID().toString()
         activePlannedTrial = null
         persist()
+        logActiveTrialCleared(record, transitionReason)
         Log.i(TAG, "TRIAL ENDED: ${record.trialEndTime}")
         Log.i(TAG, "Outcome: $outcome")
         Log.i(
@@ -407,15 +518,49 @@ class ExperimentTrialLogger private constructor(
         pendingNoteRecord()?.outcome?.takeIf { it.isNotBlank() }
     }
 
+    fun activeTrialTarget(): String? = synchronized(ExperimentSession.stateLock) {
+        activeRecord()?.acceptedTargetObject?.takeIf { it.isNotBlank() }
+    }
+
     fun printNextTrialSummary() = synchronized(ExperimentSession.stateLock) {
         refreshProgressionState()
+        val active = activeRecord()
+        if (active != null) {
+            Log.i(TAG, "ACTIVE TRIAL")
+            Log.i(TAG, "Participant: $participantId")
+            Log.i(TAG, "Condition: ${active.condition}")
+            Log.i(
+                TAG,
+                "Condition trial: ${active.conditionTrialNumber} / " +
+                    design.trialsByCondition.getValue(active.condition).size
+            )
+            Log.i(TAG, "Target: ${active.acceptedTargetObject}")
+            Log.i(TAG, "Target position: ${active.targetPosition.toReadablePosition()}")
+            if (active.condition == 2) {
+                Log.i(TAG, "Similar object: ${active.similarObject}")
+                Log.i(TAG, "Guidance side: ${active.guidanceSide.toReadableSide()}")
+            }
+            Log.i(TAG, "This trial remains active; use Y, N, or F only to end it.")
+            return@synchronized
+        }
         if (pendingNoteRecord() != null) {
             Log.i(TAG, "Notes for completed trial are required before the next trial can start.")
             return@synchronized
         }
         val trial = nextTrialSlot()
         if (trial == null) {
-            Log.i(TAG, "ALL PLANNED TRIALS COMPLETE for Participant $participantId")
+            val nextUncompleted = nextUncompletedPlannedTrial()
+            logProgressionDecision(nextUncompleted)
+            if (nextUncompleted == null) {
+                Log.i(TAG, "ALL PLANNED TRIALS COMPLETE for Participant $participantId")
+            } else {
+                Log.e(
+                    TAG,
+                    "PROGRESSION INCOMPLETE: no active pointer for unfinished trial " +
+                        "condition=${nextUncompleted.condition}, " +
+                        "condition_trial_number=${nextUncompleted.conditionTrialNumber}"
+                )
+            }
             return@synchronized
         }
 
@@ -438,10 +583,18 @@ class ExperimentTrialLogger private constructor(
 
     fun printParticipantStartupSummary() = synchronized(ExperimentSession.stateLock) {
         refreshProgressionState()
-        val expectedCondition = expectedNextCondition(appContext, design)
+        val expectedCondition = activeRecord()?.condition ?: nextUncompletedPlannedTrial()?.condition
         Log.i(TAG, "PARTICIPANT LOADED: $participantId")
         Log.i(TAG, "CONDITION ORDER: ${design.conditionOrder.joinToString(" -> ")}")
         Log.i(TAG, "EXPECTED CONDITION: ${expectedCondition ?: "NONE"}")
+        activeRecord()?.let {
+            Log.i(
+                TAG,
+                "ACTIVE TRIAL PRESERVED: participant=${it.participantId}, " +
+                    "condition=${it.condition}, " +
+                    "condition_trial_number=${it.conditionTrialNumber}; reason=participant_reload"
+            )
+        }
         printNextTrialSummary()
     }
 
@@ -460,6 +613,7 @@ class ExperimentTrialLogger private constructor(
             return false
         }
 
+        val activeRecord = activeRecord()
         records.filter { it.notesPending }.forEach {
             it.notesPending = false
             it.noteToken = ""
@@ -469,11 +623,21 @@ class ExperimentTrialLogger private constructor(
         val firstCondition = design.conditionOrder.first()
         persist(clearInvalidTargetCount = true)
         ExperimentSession.updateConditionFromPlan(appContext, firstCondition)
+        if (activeRecord != null) logActiveTrialCleared(activeRecord, "reset")
         Log.i(TAG, "PARTICIPANT RESET: $participantId")
         return true
     }
 
+    private fun logActiveTrialCleared(record: TrialRecord, reason: String) {
+        Log.i(TAG, "ACTIVE TRIAL CLEARED")
+        Log.i(TAG, "Reason: $reason")
+        Log.i(TAG, "Participant: ${record.participantId}")
+        Log.i(TAG, "Condition: ${record.condition}")
+        Log.i(TAG, "Condition trial: ${record.conditionTrialNumber}")
+    }
+
     private fun closeSession() {
+        refreshProgressionState()
         persist()
         Log.i(TAG, "Experiment session saved and closed")
     }
@@ -501,13 +665,32 @@ class ExperimentTrialLogger private constructor(
     }
 
     private fun refreshProgressionState() {
+        val storedRevision = preferences.getLong(stateRevisionKey, 0L)
         val storedGeneration = preferences.getInt(progressionGenerationKey, 0)
-        if (storedGeneration == progressionGeneration) return
+        if (storedRevision == stateRevision && storedGeneration == progressionGeneration) return
 
         records.clear()
         records.addAll(consolidateRecords(loadRecords()))
         progressionGeneration = storedGeneration
+        stateRevision = storedRevision
         activePlannedTrial = preferences.getString(activePlannedTrialKey, null)
+    }
+
+    private fun reconcileActiveTrialPointer() {
+        val activeKey = activePlannedTrial ?: return
+        val record = records.lastOrNull {
+            it.progressionGeneration == progressionGeneration &&
+                plannedTrialKey(it.condition, it.conditionTrialNumber) == activeKey &&
+                it.outcome.isBlank()
+        }
+        if (record != null) return
+
+        Log.i(TAG, "ACTIVE TRIAL CLEARED")
+        Log.i(TAG, "Reason: invalid_state_restoration")
+        Log.i(TAG, "Participant: $participantId")
+        Log.i(TAG, "Condition: ${activeKey.substringBefore(':')}")
+        Log.i(TAG, "Condition trial: ${activeKey.substringAfter(':')}")
+        activePlannedTrial = null
     }
 
     private fun plannedTrialKey(condition: Int, conditionTrialNumber: Int): String =
@@ -525,7 +708,43 @@ class ExperimentTrialLogger private constructor(
                 ?: return@flatMap emptyList()
             decodeRecords(encoded)
         }
-        if (legacyRecords.isEmpty()) return mutableListOf()
+        if (legacyRecords.isEmpty()) {
+            val legacyActiveCondition = (0..2).firstOrNull { condition ->
+                preferences.getInt(
+                    "active_trial_${participantId}_$condition",
+                    NO_ACTIVE_TRIAL
+                ) != NO_ACTIVE_TRIAL
+            }
+            val orphanedPlannedKey = preferences.getString(activePlannedTrialKey, null)
+            if (legacyActiveCondition != null || orphanedPlannedKey != null) {
+                Log.i(TAG, "ACTIVE TRIAL CLEARED")
+                Log.i(TAG, "Reason: invalid_state_restoration")
+                Log.i(TAG, "Participant: $participantId")
+                if (legacyActiveCondition != null) {
+                    Log.i(TAG, "Condition: $legacyActiveCondition")
+                    Log.i(
+                        TAG,
+                        "Condition trial: ${
+                            preferences.getInt(
+                                "active_trial_${participantId}_$legacyActiveCondition",
+                                NO_ACTIVE_TRIAL
+                            )
+                        }"
+                    )
+                } else {
+                    Log.i(TAG, "Condition: ${orphanedPlannedKey?.substringBefore(':')}")
+                    Log.i(TAG, "Condition trial: ${orphanedPlannedKey?.substringAfter(':')}")
+                }
+                val editor = preferences.edit().remove(activePlannedTrialKey)
+                (0..2).forEach { condition ->
+                    editor.putInt("active_trial_${participantId}_$condition", NO_ACTIVE_TRIAL)
+                }
+                if (!editor.commit()) {
+                    throw IllegalStateException("Could not clear invalid active-trial state")
+                }
+            }
+            return mutableListOf()
+        }
 
         val orderedRecords = legacyRecords.sortedWith(
             compareBy<TrialRecord>(
@@ -604,6 +823,16 @@ class ExperimentTrialLogger private constructor(
         val editor = preferences.edit().remove("active_trial_$participantId")
         if (activeIdentity == null) {
             Log.w(TAG, "Discarding stale active-trial state for participant $participantId")
+            Log.i(TAG, "ACTIVE TRIAL CLEARED")
+            Log.i(TAG, "Reason: invalid_state_restoration")
+            activeRow?.let {
+                Log.i(TAG, "Participant: ${it.optString("participant_id", participantId)}")
+                Log.i(TAG, "Condition: ${it.optInt("condition", -1)}")
+                Log.i(
+                    TAG,
+                    "Condition trial: ${it.optInt("condition_trial_number", it.optInt("trial_number", -1))}"
+                )
+            }
             editor.remove(activePlannedTrialKey)
         } else {
             editor.putString(activePlannedTrialKey, activeIdentity)
@@ -618,33 +847,6 @@ class ExperimentTrialLogger private constructor(
         return MutableList(rows.length()) { index ->
             TrialRecord.fromJson(rows.getJSONObject(index))
         }
-    }
-
-    private fun consolidateRecords(trialRecords: List<TrialRecord>): MutableList<TrialRecord> {
-        val consolidated = linkedMapOf<String, TrialRecord>()
-        trialRecords.forEach { record ->
-            val key =
-                "${record.progressionGeneration}:${plannedTrialKey(record.condition, record.conditionTrialNumber)}"
-            val existing = consolidated[key]
-            if (existing == null) {
-                consolidated[key] = record
-            } else {
-                existing.recoverySuccessTime = listOf(
-                    existing.recoverySuccessTime,
-                    record.recoverySuccessTime
-                ).filter { it.isNotBlank() }.minOrNull().orEmpty()
-                existing.recoverySuccess = existing.recoverySuccess || record.recoverySuccess
-                existing.wrongTargetCount += record.wrongTargetCount
-                existing.overshootCount += record.overshootCount
-                existing.invalidTargetRequestCount += record.invalidTargetRequestCount
-                existing.outcome = record.outcome
-                existing.trialEndTime = record.trialEndTime
-                if (record.notes.isNotEmpty()) existing.notes = record.notes
-                existing.notesPending = record.notesPending
-                existing.noteToken = record.noteToken
-            }
-        }
-        return consolidated.values.toMutableList()
     }
 
     private fun encodeRecords(trialRecords: List<TrialRecord>): String =
@@ -672,10 +874,24 @@ class ExperimentTrialLogger private constructor(
     }
 
     @Throws(IOException::class)
-    private fun persist(clearInvalidTargetCount: Boolean = false) {
+    private fun persist(
+        clearInvalidTargetCount: Boolean = false,
+        advanceRevision: Boolean = true
+    ) {
+        val storedRevision = preferences.getLong(stateRevisionKey, 0L)
+        if (storedRevision != stateRevision) {
+            Log.e(
+                TAG,
+                "Experiment state write refused: cached revision $stateRevision is stale; " +
+                    "stored revision is $storedRevision"
+            )
+            throw IOException("Experiment state changed; refresh before saving")
+        }
+        val nextRevision = storedRevision + if (advanceRevision) 1 else 0
         val editor = preferences.edit()
             .putString(storageKey, encodeRecords(records))
             .putInt(progressionGenerationKey, progressionGeneration)
+            .putLong(stateRevisionKey, nextRevision)
         if (activePlannedTrial == null) {
             editor.remove(activePlannedTrialKey)
         } else {
@@ -685,6 +901,7 @@ class ExperimentTrialLogger private constructor(
         if (!editor.commit()) {
             throw IOException("Could not save experiment state")
         }
+        stateRevision = nextRevision
 
         val content = buildString {
             append(CSV_HEADER)
@@ -806,13 +1023,14 @@ class ExperimentTrialLogger private constructor(
                 "invalid_target_request_count,trial_start_time,recovery_success," +
                 "recovery_success_time,wrong_target_count,overshoot_count,outcome,trial_end_time,notes"
 
-        fun forCurrentSession(context: Context): ExperimentTrialLogger? {
-            val session = ExperimentSession.current(context)
-            if (session.mode != ExperimentSession.Mode.EXPERIMENT) return null
-            val participantId = session.participantId ?: return null
-            val design = ExperimentDesign.load(context, participantId)
-            return ExperimentTrialLogger(context.applicationContext, design)
-        }
+        fun forCurrentSession(context: Context): ExperimentTrialLogger? =
+            synchronized(ExperimentSession.stateLock) {
+                val session = ExperimentSession.current(context)
+                if (session.mode != ExperimentSession.Mode.EXPERIMENT) return null
+                val participantId = session.participantId ?: return null
+                val design = ExperimentDesign.load(context, participantId)
+                ExperimentTrialLogger(context.applicationContext, design)
+            }
 
         internal fun activeConditionTrialNumber(context: Context, participantId: String): Int? =
             synchronized(ExperimentSession.stateLock) {
@@ -889,29 +1107,33 @@ class ExperimentTrialLogger private constructor(
                 null
             )
             val records = preferences.getString("trials_${design.participantId}", null)
-                ?.let(::decodeStoredRecords).orEmpty()
+                ?.let(::decodeStoredRecords)
+                ?.let(::consolidateRecords)
+                .orEmpty()
             val progressionGeneration = preferences.getInt(
                 "progression_generation_${design.participantId}",
                 0
             )
-            if (records.any {
-                    it.progressionGeneration == progressionGeneration && it.notesPending
+            val currentGenerationRecords = records.filter {
+                it.progressionGeneration == progressionGeneration
+            }
+            val validActiveKey = activeKey?.takeIf { key ->
+                currentGenerationRecords.any { record ->
+                    "${record.condition}:${record.conditionTrialNumber}" == key &&
+                        record.outcome.isBlank()
                 }
-            ) return@synchronized null
-            if (activeKey != null) {
-                return@synchronized activeKey.substringBefore(':').toIntOrNull()
+            }
+            if (validActiveKey != null) {
+                return@synchronized validActiveKey.substringBefore(':').toIntOrNull()
             }
 
-            ExperimentDesign.nextTrial(
-                design,
-                records.filter { it.progressionGeneration == progressionGeneration }.map {
-                    TrialProgress(
-                        condition = it.condition,
-                        conditionTrialNumber = it.conditionTrialNumber,
-                        outcome = it.outcome
-                    )
-                }
-            )?.condition
+            val recordsByTrial = currentGenerationRecords.associateBy {
+                "${it.condition}:${it.conditionTrialNumber}"
+            }
+            design.trialsInSessionOrder().firstOrNull { planned ->
+                val record = recordsByTrial["${planned.condition}:${planned.conditionTrialNumber}"]
+                record == null || record.outcome.isBlank()
+            }?.condition
         }
 
         private fun decodeStoredRecords(encoded: String): List<TrialRecord> {
@@ -919,6 +1141,33 @@ class ExperimentTrialLogger private constructor(
             return List(rows.length()) { index ->
                 TrialRecord.fromJson(rows.getJSONObject(index))
             }
+        }
+
+        private fun consolidateRecords(trialRecords: List<TrialRecord>): MutableList<TrialRecord> {
+            val consolidated = linkedMapOf<String, TrialRecord>()
+            trialRecords.forEach { record ->
+                val key =
+                    "${record.progressionGeneration}:${record.condition}:${record.conditionTrialNumber}"
+                val existing = consolidated[key]
+                if (existing == null) {
+                    consolidated[key] = record
+                } else {
+                    existing.recoverySuccessTime = listOf(
+                        existing.recoverySuccessTime,
+                        record.recoverySuccessTime
+                    ).filter { it.isNotBlank() }.minOrNull().orEmpty()
+                    existing.recoverySuccess = existing.recoverySuccess || record.recoverySuccess
+                    existing.wrongTargetCount += record.wrongTargetCount
+                    existing.overshootCount += record.overshootCount
+                    existing.invalidTargetRequestCount += record.invalidTargetRequestCount
+                    existing.outcome = record.outcome
+                    existing.trialEndTime = record.trialEndTime
+                    if (record.notes.isNotEmpty()) existing.notes = record.notes
+                    existing.notesPending = record.notesPending
+                    existing.noteToken = record.noteToken
+                }
+            }
+            return consolidated.values.toMutableList()
         }
 
         internal fun formatTimestamp(epochMillis: Long): String {

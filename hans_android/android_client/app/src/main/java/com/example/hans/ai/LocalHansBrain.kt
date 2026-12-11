@@ -234,7 +234,7 @@ class LocalHansBrain(
                     } else {
                         targetSelectionRejection = decision
                         if (decision.clearRejectedTarget) {
-                            clearActiveTarget()
+                            clearActiveTarget("target_rejected")
                         } else {
                             restoreActiveTarget(targetBeforeTool)
                         }
@@ -315,7 +315,7 @@ class LocalHansBrain(
             )
             if (decision != null && !decision.accepted) {
                 if (decision.clearRejectedTarget) {
-                    clearActiveTarget()
+                    clearActiveTarget("target_rejected")
                 } else {
                     restoreActiveTarget(previousTarget)
                 }
@@ -373,7 +373,7 @@ class LocalHansBrain(
                         )
                         if (decision != null && !decision.accepted) {
                             if (decision.clearRejectedTarget) {
-                                clearActiveTarget()
+                                clearActiveTarget("target_rejected")
                             } else {
                                 restoreActiveTarget(previousTarget)
                             }
@@ -448,6 +448,7 @@ class LocalHansBrain(
 
             "mark_grasped" -> {
                 val prev = activeTarget
+                logActiveTargetCleared(prev, "grasp_confirmation")
                 if (prev != "none") {
                     graspedObjectsHistory.add(prev)
                     targetList.remove(prev)
@@ -458,7 +459,7 @@ class LocalHansBrain(
             }
 
             "clear_target_list" -> {
-                clearActiveTarget()
+                clearActiveTarget("user_requested_clear")
                 "Target list cleared and navigation stopped."
             }
 
@@ -473,13 +474,33 @@ class LocalHansBrain(
             visibleObjects = visibleExperimentObjects()
         )
 
-    private fun clearActiveTarget() {
+    private fun clearActiveTarget(reason: String) {
+        logActiveTargetCleared(activeTarget, reason)
         activeTarget = "none"
         targetList.clear()
     }
 
-    fun clearTargetForExperimentReset() {
-        clearActiveTarget()
+    fun clearTargetForExperimentTransition(reason: String) {
+        clearActiveTarget(reason)
+    }
+
+    fun restoreTargetForActiveExperimentTrial(target: String) {
+        restoreActiveTarget(target)
+    }
+
+    private fun logActiveTargetCleared(target: String, reason: String) {
+        if (target == "none") return
+        val session = ExperimentSession.current(context)
+        if (session.mode != ExperimentSession.Mode.EXPERIMENT) return
+        val conditionTrialNumber = session.participantId?.let {
+            ExperimentTrialLogger.activeConditionTrialNumber(context, it)
+        }
+        Log.i(
+            "ExperimentLogger",
+            "ACTIVE HANS TARGET CLEARED: reason=$reason, " +
+                "participant=${session.participantId}, target=$target, " +
+                "condition_trial_number=${conditionTrialNumber ?: "none"}"
+        )
     }
 
     private fun restoreActiveTarget(target: String) {
@@ -602,7 +623,7 @@ class LocalHansBrain(
                             ""
                         } else {
                             if (decision.clearRejectedTarget) {
-                                clearActiveTarget()
+                                clearActiveTarget("target_rejected")
                             } else {
                                 restoreActiveTarget(previousTarget)
                             }
@@ -618,6 +639,7 @@ class LocalHansBrain(
 
             isGraspConfirmationPhrase(lower) -> {
                 val prev = activeTarget
+                logActiveTargetCleared(prev, "grasp_confirmation")
                 if (prev != "none") {
                     graspedObjectsHistory.add(prev)
                     targetList.remove(prev)
@@ -628,8 +650,7 @@ class LocalHansBrain(
             }
 
             lower.contains("stop") || lower.contains("cancel") -> {
-                activeTarget = "none"
-                targetList.clear()
+                clearActiveTarget("user_requested_stop")
                 "Navigation stopped."
             }
 

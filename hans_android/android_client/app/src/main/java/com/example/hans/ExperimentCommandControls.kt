@@ -10,6 +10,7 @@ class ExperimentCommandControls(
     private val activity: Activity,
     private val onTrialStarted: () -> Unit = {},
     private val onParticipantReset: () -> Unit = {},
+    private val onTrialEnded: (String) -> Unit = {},
     private val targetObject: () -> String
 ) {
     private var receiver: ExperimentCommandReceiver? = null
@@ -22,7 +23,8 @@ class ExperimentCommandControls(
             targetObject = targetObject,
             onClose = activity::finishAndRemoveTask,
             onTrialStarted = onTrialStarted,
-            onParticipantReset = onParticipantReset
+            onParticipantReset = onParticipantReset,
+            onTrialEnded = onTrialEnded
         )
         val filter = IntentFilter(ExperimentTrialLogger.COMMAND_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

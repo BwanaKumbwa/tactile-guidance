@@ -133,13 +133,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 resetTargetNotificationsForTrial()
             },
             onParticipantReset = {
-                guidanceGeneration.incrementAndGet()
-                localBrain?.clearTargetForExperimentReset()
-                openVocabTracker.clearTarget()
-                lastGuidanceTarget = "none"
-                wasTargetLiveLastFrame = false
-                recoverySuccessRecordedTrial = null
-                lastTargetSelectionEvent = null
+                clearExperimentTarget("participant_reset")
+            },
+            onTrialEnded = { outcome ->
+                clearExperimentTarget("manual_$outcome")
             }
         )
     }
@@ -336,6 +333,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 runOnUiThread {
                     if (graspedItem != "none" && conditionTrialAtUtterance != null) {
                         try {
+                            val participantId =
+                                ExperimentSession.current(this).participantId ?: "unknown"
+                            Log.i(
+                                "ExperimentLogger",
+                                "AUTOMATIC GRASP CONFIRMATION: participant=$participantId, " +
+                                    "condition_trial_number=$conditionTrialAtUtterance, " +
+                                    "target=$graspedItem"
+                            )
                             ExperimentTrialLogger.forCurrentSession(this)?.handleCommand(
                                 command = "Y",
                                 targetObject = graspedItem,
@@ -361,6 +366,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 beginTargetAcquisition(target, condition, visibleObjects, eventTimestampMs)
             }
         )
+        val activeTrialTarget =
+            ExperimentTrialLogger.forCurrentSession(this)?.activeTrialTarget()
+        if (activeTrialTarget != null) {
+            Log.i(
+                "ExperimentLogger",
+                "ACTIVE HANS TARGET RESTORED: participant=" +
+                    "${ExperimentSession.current(this).participantId}, target=$activeTrialTarget"
+            )
+            localBrain?.restoreTargetForActiveExperimentTrial(activeTrialTarget)
+            openVocabTracker.activateTarget(activeTrialTarget)
+            resetTargetNotificationsForTrial()
+        }
     }
 
     /**
@@ -1458,6 +1475,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 isHand = detection.classId >= 80
             )
         }
+
         wasTargetLiveLastFrame = false
         beginTargetAcquisition(
             target,
@@ -1466,6 +1484,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
             System.currentTimeMillis(),
             startTrial = false
         )
+    }
+
+    private fun clearExperimentTarget(reason: String) {
+        guidanceGeneration.incrementAndGet()
+        localBrain?.clearTargetForExperimentTransition(reason)
+        openVocabTracker.clearTarget()
+        lastGuidanceTarget = "none"
+        wasTargetLiveLastFrame = false
+        recoverySuccessRecordedTrial = null
+        lastTargetSelectionEvent = null
     }
 
     private fun enqueueExperimentNotifications(
