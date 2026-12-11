@@ -382,21 +382,29 @@ class ExperimentTrialLogger private constructor(
             return
         }
 
-        val lines = mutableListOf(
-            "NEXT TRIAL",
-            "Participant: $participantId",
-            "Condition: ${trial.condition}",
+        Log.i(TAG, "NEXT TRIAL")
+        Log.i(TAG, "Participant: $participantId")
+        Log.i(TAG, "Condition: ${trial.condition}")
+        Log.i(
+            TAG,
             "Condition trial: ${trial.conditionTrialNumber} / " +
-                design.trialsByCondition.getValue(trial.condition).size,
-            "Target: ${trial.targetObject}",
-            "Target position: ${trial.targetPosition.toReadablePosition()}"
+                design.trialsByCondition.getValue(trial.condition).size
         )
+        Log.i(TAG, "Target: ${trial.targetObject}")
+        Log.i(TAG, "Target position: ${trial.targetPosition.toReadablePosition()}")
         if (trial.condition == 2) {
-            lines += "Similar object: ${trial.similarObject}"
-            lines += "Guidance side: ${trial.guidanceSide?.toReadableSide()}"
+            Log.i(TAG, "Similar object: ${trial.similarObject}")
+            Log.i(TAG, "Guidance side: ${trial.guidanceSide?.toReadableSide()}")
         }
-        lines += "READY — arrange objects and let participant request ${trial.targetObject}"
-        Log.i(TAG, lines.joinToString("\n"))
+        Log.i(TAG, "READY — arrange objects and let participant request ${trial.targetObject}")
+    }
+
+    fun printParticipantStartupSummary() {
+        val expectedCondition = expectedNextCondition(appContext, design)
+        Log.i(TAG, "PARTICIPANT LOADED: $participantId")
+        Log.i(TAG, "CONDITION ORDER: ${design.conditionOrder.joinToString(" -> ")}")
+        Log.i(TAG, "EXPECTED CONDITION: ${expectedCondition ?: "NONE"}")
+        printNextTrialSummary()
     }
 
     private fun closeSession() {

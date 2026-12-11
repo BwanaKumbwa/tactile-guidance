@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         super.onStart()
         experimentCommandControls.start()
         try {
-            ExperimentTrialLogger.forCurrentSession(this)?.printNextTrialSummary()
+            ExperimentTrialLogger.forCurrentSession(this)?.printParticipantStartupSummary()
         } catch (error: Exception) {
             Log.e("HANS", "Could not load participant experiment design", error)
         }

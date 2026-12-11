@@ -32,7 +32,8 @@ class ExperimentCommandControls(
         receiver = commandReceiver
         Log.i(
             TAG,
-            "Terminal control: adb shell am broadcast -a ${ExperimentTrialLogger.COMMAND_ACTION} " +
+            "Terminal control (F/N/O/T manual; S/R/Y automatic with manual fallbacks): " +
+                "adb shell am broadcast -a ${ExperimentTrialLogger.COMMAND_ACTION} " +
                 "-p ${activity.packageName} --es ${ExperimentCommandReceiver.EXTRA_COMMAND} <S/R/T/O/Y/N/F/C>"
         )
     }
