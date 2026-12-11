@@ -15,6 +15,127 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ExperimentSessionTrialTest {
     @Test
+    fun resetParticipantRestartsOnlyThatParticipantsProgressAndKeepsHistory() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val participantId = "1"
+        val otherParticipantId = "2"
+        val sessionPreferences =
+            context.getSharedPreferences("experiment_session", Context.MODE_PRIVATE)
+        val sessionKeys = listOf("mode", "participant_id", "condition")
+        val previousSessionValues = snapshot(sessionPreferences, sessionKeys)
+        val trialPreferences =
+            context.getSharedPreferences("experiment_trial_logs", Context.MODE_PRIVATE)
+        val participantKeys = participantTrialKeys(participantId)
+        val otherParticipantKeys = participantTrialKeys(otherParticipantId)
+        val previousParticipantValues = snapshot(trialPreferences, participantKeys)
+        val previousOtherParticipantValues = snapshot(trialPreferences, otherParticipantKeys)
+        val files = participantFiles(context, participantId) +
+            participantFiles(context, otherParticipantId)
+        val previousFiles = files.associateWith { file ->
+            if (file.exists()) file.readBytes() else null
+        }
+
+        try {
+            clearState(sessionPreferences, sessionKeys)
+            clearState(trialPreferences, participantKeys)
+            File(context.filesDir, "experiment_logs/participant_1.csv").delete()
+
+            ExperimentSession.startExperiment(context, participantId)
+            val logger = ExperimentTrialLogger.forCurrentSession(context)!!
+            val firstRequest = logger.acceptTarget("bottle", 1_700_000_000_000L)
+            assertFalse(firstRequest.accepted)
+            assertTrue(logger.handleCommand("resetparticipant", eventTimestampMs = 1_700_000_000_500L))
+            assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+            assertEquals(1, trialPreferences.getInt("invalid_target_count_1", 0))
+            assertTrue(
+                logger.handleCommand(
+                    "resetparticipant",
+                    expectedParticipantId = participantId
+                )
+            )
+            assertEquals(0, trialPreferences.getInt("invalid_target_count_1", 0))
+            assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+            assertEquals(0, ExperimentSession.current(context).condition)
+
+            val activeTrial = logger.acceptTarget("banana", 1_700_000_001_000L)
+            assertTrue(activeTrial.accepted)
+            assertTrue(
+                logger.handleCommand(
+                    "resetparticipant",
+                    eventTimestampMs = 1_700_000_002_000L,
+                    expectedParticipantId = participantId
+                )
+            )
+            assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+            assertFalse(ExperimentTrialLogger.hasPendingNote(context, participantId))
+            assertEquals(0, ExperimentSession.current(context).condition)
+            assertEquals(0, ExperimentTrialLogger.expectedNextCondition(
+                context,
+                ExperimentDesign.load(context, participantId)
+            ))
+
+            val restartedTrial = logger.acceptTarget("banana", 1_700_000_003_000L)
+            assertTrue(restartedTrial.accepted)
+            assertEquals(0, restartedTrial.trial?.condition)
+            assertEquals(1, restartedTrial.trial?.conditionTrialNumber)
+            assertTrue(logger.handleCommand("Y", eventTimestampMs = 1_700_000_004_000L))
+            assertTrue(ExperimentTrialLogger.hasPendingNote(context, participantId))
+
+            assertTrue(
+                logger.handleCommand(
+                    "resetparticipant",
+                    eventTimestampMs = 1_700_000_005_000L,
+                    expectedParticipantId = participantId
+                )
+            )
+            assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+            assertFalse(ExperimentTrialLogger.hasPendingNote(context, participantId))
+            assertEquals(0, ExperimentSession.current(context).condition)
+            assertEquals(0, ExperimentTrialLogger.expectedNextCondition(
+                context,
+                ExperimentDesign.load(context, participantId)
+            ))
+
+            val csv = File(context.filesDir, "experiment_logs/participant_1.csv")
+            val rows = csv.readLines().map(::parseCsvRow)
+            assertEquals(3, rows.size)
+            assertEquals("reset", rows[1][13])
+            assertEquals("0", rows[1][7])
+            assertEquals("success", rows[2][13])
+            assertEquals("0", rows[2][7])
+            assertEquals("", rows[2][15])
+            val conversationCsv =
+                File(context.filesDir, "experiment_logs/participant_1_conversation.csv")
+            val previousConversation = previousFiles[conversationCsv]
+            val currentConversation =
+                if (conversationCsv.exists()) conversationCsv.readBytes() else null
+            assertTrue(
+                if (previousConversation == null) {
+                    currentConversation == null
+                } else {
+                    previousConversation.contentEquals(currentConversation ?: ByteArray(0))
+                }
+            )
+            assertEquals(
+                previousOtherParticipantValues,
+                snapshot(trialPreferences, otherParticipantKeys)
+            )
+        } finally {
+            restore(sessionPreferences, sessionKeys, previousSessionValues)
+            restore(trialPreferences, participantKeys, previousParticipantValues)
+            restore(trialPreferences, otherParticipantKeys, previousOtherParticipantValues)
+            previousFiles.forEach { (file, contents) ->
+                if (contents == null) {
+                    file.delete()
+                } else {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(contents)
+                }
+            }
+        }
+    }
+
+    @Test
     fun allEndOutcomesAdvanceAndNotesAreBoundToCompletedTrials() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val participantId = "3"
@@ -177,6 +298,7 @@ class ExperimentSessionTrialTest {
         add("trials_$participantId")
         add("active_planned_trial_$participantId")
         add("invalid_target_count_$participantId")
+        add("progression_generation_$participantId")
         add("legacy_cleanup_$participantId")
         (0..2).forEach { condition ->
             add("trials_${participantId}_$condition")

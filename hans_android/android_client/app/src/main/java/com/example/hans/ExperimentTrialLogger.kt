@@ -22,6 +22,7 @@ class ExperimentTrialLogger private constructor(
     private val storageKey = "trials_$participantId"
     private val activePlannedTrialKey = "active_planned_trial_$participantId"
     private val invalidTargetCountKey = "invalid_target_count_$participantId"
+    private val progressionGenerationKey = "progression_generation_$participantId"
     private val legacyCleanupKey = "legacy_cleanup_$participantId"
     private val logDirectory = File(context.filesDir, "experiment_logs")
     private val csv = AtomicFile(
@@ -37,6 +38,7 @@ class ExperimentTrialLogger private constructor(
     private var cleanupLegacyCsvs = preferences.getBoolean(legacyCleanupKey, false)
     private val records = consolidateRecords(loadRecords())
     private var activePlannedTrial = preferences.getString(activePlannedTrialKey, null)
+    private var progressionGeneration = preferences.getInt(progressionGenerationKey, 0)
 
     init {
         persist()
@@ -53,13 +55,21 @@ class ExperimentTrialLogger private constructor(
         expectedTarget: String? = null,
         expectedCondition: Int? = null,
         expectedConditionTrialNumber: Int? = null,
-        note: String? = null
+        note: String? = null,
+        expectedParticipantId: String? = null,
+        onParticipantReset: () -> Unit = {}
     ): Boolean {
         synchronized(ExperimentSession.stateLock) {
             val normalized = command.trim().uppercase(Locale.ROOT)
             if (normalized == "NOTE") {
                 if (note == null) return false
                 saveCompletedTrialNote(note)
+                return true
+            }
+            if (normalized == "RESETPARTICIPANT") {
+                if (!resetParticipantProgress(eventTimestampMs, expectedParticipantId)) return true
+                onParticipantReset()
+                printParticipantStartupSummary()
                 return true
             }
             if (normalized.length != 1) return false
@@ -224,7 +234,8 @@ class ExperimentTrialLogger private constructor(
             guidanceSide = plannedTrial.guidanceSide.orEmpty(),
             acceptedTargetObject = targetObject,
             invalidTargetRequestCount = invalidTargetCount,
-            trialStartTime = formatTimestamp(eventTimestampMs)
+            trialStartTime = formatTimestamp(eventTimestampMs),
+            progressionGeneration = progressionGeneration
         )
         records.add(record)
         activePlannedTrial = plannedTrialKey(record.condition, record.conditionTrialNumber)
@@ -237,14 +248,17 @@ class ExperimentTrialLogger private constructor(
     private fun nextTrialSlot(): PlannedExperimentTrial? {
         if (pendingNoteRecord() != null) return null
         return ExperimentDesign.nextTrial(
-        design,
-        records.map {
-            TrialProgress(
-                condition = it.condition,
-                conditionTrialNumber = it.conditionTrialNumber,
-                outcome = it.outcome
-            )
-        }
+            design,
+            records.asSequence()
+                .filter { it.progressionGeneration == progressionGeneration }
+                .map {
+                    TrialProgress(
+                        condition = it.condition,
+                        conditionTrialNumber = it.conditionTrialNumber,
+                        outcome = it.outcome
+                    )
+                }
+                .toList()
         )
     }
 
@@ -407,6 +421,37 @@ class ExperimentTrialLogger private constructor(
         printNextTrialSummary()
     }
 
+    @Throws(IOException::class)
+    private fun resetParticipantProgress(
+        eventTimestampMs: Long,
+        expectedParticipantId: String?
+    ): Boolean {
+        val session = ExperimentSession.current(appContext)
+        if (session.mode != ExperimentSession.Mode.EXPERIMENT ||
+            session.participantId != participantId ||
+            expectedParticipantId != participantId
+        ) {
+            Log.e(
+                TAG,
+                "Participant reset refused: confirmation does not match the current participant"
+            )
+            return false
+        }
+
+        activeRecord()?.let { record ->
+            record.outcome = "reset"
+            record.trialEndTime = formatTimestamp(eventTimestampMs)
+        }
+        records.filter { it.notesPending }.forEach { it.notesPending = false }
+        activePlannedTrial = null
+        progressionGeneration++
+        val firstCondition = design.conditionOrder.first()
+        persist(clearInvalidTargetCount = true)
+        ExperimentSession.updateConditionFromPlan(appContext, firstCondition)
+        Log.i(TAG, "PARTICIPANT RESET: $participantId")
+        return true
+    }
+
     private fun closeSession() {
         persist()
         Log.i(TAG, "Experiment session saved and closed")
@@ -540,7 +585,8 @@ class ExperimentTrialLogger private constructor(
     private fun consolidateRecords(trialRecords: List<TrialRecord>): MutableList<TrialRecord> {
         val consolidated = linkedMapOf<String, TrialRecord>()
         trialRecords.forEach { record ->
-            val key = plannedTrialKey(record.condition, record.conditionTrialNumber)
+            val key =
+                "${record.progressionGeneration}:${plannedTrialKey(record.condition, record.conditionTrialNumber)}"
             val existing = consolidated[key]
             if (existing == null) {
                 consolidated[key] = record
@@ -587,14 +633,16 @@ class ExperimentTrialLogger private constructor(
     }
 
     @Throws(IOException::class)
-    private fun persist() {
+    private fun persist(clearInvalidTargetCount: Boolean = false) {
         val editor = preferences.edit()
             .putString(storageKey, encodeRecords(records))
+            .putInt(progressionGenerationKey, progressionGeneration)
         if (activePlannedTrial == null) {
             editor.remove(activePlannedTrialKey)
         } else {
             editor.putString(activePlannedTrialKey, activePlannedTrial)
         }
+        if (clearInvalidTargetCount) editor.remove(invalidTargetCountKey)
         if (!editor.commit()) {
             throw IOException("Could not save experiment state")
         }
@@ -635,7 +683,8 @@ class ExperimentTrialLogger private constructor(
         var outcome: String = "",
         var trialEndTime: String = "",
         var notes: String = "",
-        var notesPending: Boolean = false
+        var notesPending: Boolean = false,
+        val progressionGeneration: Int = 0
     ) {
         fun toJson() = JSONObject().apply {
             put("participant_id", participantId)
@@ -655,6 +704,7 @@ class ExperimentTrialLogger private constructor(
             put("trial_end_time", trialEndTime)
             put("notes", notes)
             put("notes_pending", notesPending)
+            put("progression_generation", progressionGeneration)
         }
 
         fun csvRow() = listOf(
@@ -697,7 +747,8 @@ class ExperimentTrialLogger private constructor(
                 outcome = json.getString("outcome"),
                 trialEndTime = json.getString("trial_end_time"),
                 notes = json.optString("notes", ""),
-                notesPending = json.optBoolean("notes_pending", false)
+                notesPending = json.optBoolean("notes_pending", false),
+                progressionGeneration = json.optInt("progression_generation", 0)
             )
         }
     }
@@ -789,14 +840,21 @@ class ExperimentTrialLogger private constructor(
             )
             val records = preferences.getString("trials_${design.participantId}", null)
                 ?.let(::decodeStoredRecords).orEmpty()
-            if (records.any { it.notesPending }) return@synchronized null
+            val progressionGeneration = preferences.getInt(
+                "progression_generation_${design.participantId}",
+                0
+            )
+            if (records.any {
+                    it.progressionGeneration == progressionGeneration && it.notesPending
+                }
+            ) return@synchronized null
             if (activeKey != null) {
                 return@synchronized activeKey.substringBefore(':').toIntOrNull()
             }
 
             ExperimentDesign.nextTrial(
                 design,
-                records.map {
+                records.filter { it.progressionGeneration == progressionGeneration }.map {
                     TrialProgress(
                         condition = it.condition,
                         conditionTrialNumber = it.conditionTrialNumber,

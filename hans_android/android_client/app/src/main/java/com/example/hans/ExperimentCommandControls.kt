@@ -9,6 +9,7 @@ import android.util.Log
 class ExperimentCommandControls(
     private val activity: Activity,
     private val onTrialStarted: () -> Unit = {},
+    private val onParticipantReset: () -> Unit = {},
     private val targetObject: () -> String
 ) {
     private var receiver: ExperimentCommandReceiver? = null
@@ -20,7 +21,8 @@ class ExperimentCommandControls(
             logger = logger,
             targetObject = targetObject,
             onClose = activity::finishAndRemoveTask,
-            onTrialStarted = onTrialStarted
+            onTrialStarted = onTrialStarted,
+            onParticipantReset = onParticipantReset
         )
         val filter = IntentFilter(ExperimentTrialLogger.COMMAND_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -34,7 +36,12 @@ class ExperimentCommandControls(
             TAG,
             "Terminal control (F/N/O/T manual; S/R/Y automatic with manual fallbacks): " +
                 "adb shell am broadcast -a ${ExperimentTrialLogger.COMMAND_ACTION} " +
-                "-p ${activity.packageName} --es ${ExperimentCommandReceiver.EXTRA_COMMAND} <S/R/T/O/Y/N/F/C>"
+                "-p ${activity.packageName} --es ${ExperimentCommandReceiver.EXTRA_COMMAND} " +
+                "<S/R/T/O/Y/N/F/C>"
+        )
+        Log.i(
+            TAG,
+            "Reset participant progress: use resetparticipant in PowerShell; participant-ID confirmation required."
         )
     }
 

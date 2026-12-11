@@ -478,6 +478,10 @@ class LocalHansBrain(
         targetList.clear()
     }
 
+    fun clearTargetForExperimentReset() {
+        clearActiveTarget()
+    }
+
     private fun restoreActiveTarget(target: String) {
         activeTarget = target
         targetList.clear()

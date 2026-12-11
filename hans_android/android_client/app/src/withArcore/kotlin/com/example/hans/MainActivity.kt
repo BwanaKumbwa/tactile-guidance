@@ -131,6 +131,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
             onTrialStarted = {
                 guidanceGeneration.incrementAndGet()
                 resetTargetNotificationsForTrial()
+            },
+            onParticipantReset = {
+                guidanceGeneration.incrementAndGet()
+                localBrain?.clearTargetForExperimentReset()
+                openVocabTracker.clearTarget()
+                lastGuidanceTarget = "none"
+                wasTargetLiveLastFrame = false
+                recoverySuccessRecordedTrial = null
+                lastTargetSelectionEvent = null
             }
         )
     }

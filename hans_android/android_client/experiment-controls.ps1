@@ -36,7 +36,8 @@ if ($global:HansExperimentPreviousRAlias) {
 function global:Send-HansExperimentCommand {
     param(
         [Parameter(Mandatory = $true)][string]$Command,
-        [string]$Note
+        [string]$Note,
+        [string]$ParticipantId
     )
 
     $arguments = @(
@@ -47,6 +48,9 @@ function global:Send-HansExperimentCommand {
     )
     if ($PSBoundParameters.ContainsKey('Note')) {
         $arguments += @('--es', 'note', $Note)
+    }
+    if ($PSBoundParameters.ContainsKey('ParticipantId')) {
+        $arguments += @('--es', 'participant_id', $ParticipantId)
     }
 
     & $global:HansExperimentAdbPath @arguments
@@ -74,6 +78,17 @@ function global:Get-HansExperimentFileCheckCommand {
 function global:Save-HansExperimentNote {
     $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
     Send-HansExperimentCommand -Command 'NOTE' -Note $note
+}
+
+function global:resetparticipant {
+    $participantId = Get-HansExperimentParticipantId
+    $confirmation = Read-Host "Type $participantId to reset only this participant's experiment progress"
+    if ($confirmation -cne $participantId) {
+        Write-Host "Participant $participantId was not reset."
+        return
+    }
+
+    Send-HansExperimentCommand -Command 'resetparticipant' -ParticipantId $participantId
 }
 
 function global:Complete-HansExperimentTrial {
@@ -250,7 +265,7 @@ function global:Remove-HansExperimentControls {
         'ConvertTo-HansShellLiteral', 'Get-HansExperimentFileCheckCommand',
         'log', 'exportlog', 'clearlog',
         'Save-HansExperimentNote', 'Complete-HansExperimentTrial',
-        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes',
+        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes', 'resetparticipant',
         'Remove-HansExperimentControls'
     )) {
         Remove-Item "Function:\$name" -ErrorAction SilentlyContinue
@@ -268,5 +283,6 @@ function global:Remove-HansExperimentControls {
 Write-Host "Experiment controls loaded for $global:HansExperimentPackage."
 Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; y/n/f prompt for a trial note.'
 Write-Host 'After a spoken automatic Y, use notes to enter the note before the next trial.'
+Write-Host 'Use resetparticipant to reset the current participant after typing their ID to confirm.'
 Write-Host 'Use log, exportlog, or clearlog for participant files.'
 Write-Host 'Run Remove-HansExperimentControls to restore the original PowerShell r alias.'
