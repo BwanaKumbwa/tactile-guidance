@@ -363,7 +363,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 }
             },
             onTargetSelected = { target, condition, visibleObjects, eventTimestampMs ->
-                beginTargetAcquisition(target, condition, visibleObjects, eventTimestampMs)
+                beginTargetAcquisition(
+                    target,
+                    condition,
+                    visibleObjects,
+                    eventTimestampMs,
+                    TargetAcquisitionCause.PARTICIPANT_REQUEST
+                )
             }
         )
         val activeTrialTarget =
@@ -1396,13 +1402,31 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         }
     }
 
+    private enum class TargetAcquisitionCause(
+        val startsTrial: Boolean,
+        val logValue: String
+    ) {
+        PARTICIPANT_REQUEST(true, "participant_single_target_request"),
+        ACTIVE_TRIAL_RESTORATION(false, "active_trial_restoration")
+    }
+
     private fun beginTargetAcquisition(
         target: String,
         condition: Int,
         visibleObjects: List<ExperimentGuidanceMonitor.VisibleObject>,
         eventTimestampMs: Long,
-        startTrial: Boolean = true
+        cause: TargetAcquisitionCause
     ): ExperimentTrialLogger.TargetAcceptance {
+        Log.i(
+            "ExperimentLogger",
+            if (cause.startsTrial) {
+                "TRIAL START REQUEST: cause=${cause.logValue}, target=$target, " +
+                    "condition=$condition, event_timestamp_ms=$eventTimestampMs"
+            } else {
+                "TRIAL START SUPPRESSED: cause=${cause.logValue}, target=$target, " +
+                    "condition=$condition"
+            }
+        )
         val selectionEvent = target.lowercase(Locale.ROOT) to eventTimestampMs
         if (lastTargetSelectionEvent == selectionEvent) {
             return ExperimentTrialLogger.TargetAcceptance(true, "")
@@ -1412,11 +1436,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         val experiment = ExperimentSession.current(this)
         var plannedTrial: PlannedExperimentTrial? = null
         var targetAcceptance = ExperimentTrialLogger.TargetAcceptance(true, "")
-        if (startTrial && experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
+        if (cause.startsTrial && experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
             targetAcceptance = try {
                 ExperimentTrialLogger.forCurrentSession(this)?.acceptTarget(
                     targetObject = target,
-                    eventTimestampMs = eventTimestampMs
+                    eventTimestampMs = eventTimestampMs,
+                    requestCause = cause.logValue
                 ) ?: ExperimentTrialLogger.TargetAcceptance(
                     accepted = false,
                     message = "Experiment session is unavailable.",
@@ -1482,7 +1507,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
             experiment.condition ?: -1,
             visibleObjects,
             System.currentTimeMillis(),
-            startTrial = false
+            cause = TargetAcquisitionCause.ACTIVE_TRIAL_RESTORATION
         )
     }
 

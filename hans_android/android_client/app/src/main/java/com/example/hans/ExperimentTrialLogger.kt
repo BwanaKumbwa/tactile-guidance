@@ -47,6 +47,7 @@ class ExperimentTrialLogger private constructor(
         reconcileActiveTrialPointer()
         persist(advanceRevision = false)
         if (cleanupLegacyCsvs) cleanupLegacyCsvFiles()
+        Log.i(TAG, "NO TRIAL START: cause=logger_initialization")
         Log.i(TAG, "Experiment CSV: ${csv.baseFile.absolutePath}")
         activeRecord()?.let {
             Log.i(
@@ -76,7 +77,15 @@ class ExperimentTrialLogger private constructor(
         synchronized(ExperimentSession.stateLock) {
             val normalized = command.trim().uppercase(Locale.ROOT)
             if (normalized == "NOTE") {
-                if (note == null || noteToken == null) return false
+                if (note == null || noteToken == null) {
+                    Log.w(
+                        TAG,
+                        "NOTE REJECTED: submitted_token=${noteToken ?: "none"}, " +
+                            "expected_token=${pendingNoteRecord()?.noteToken ?: "none"}, " +
+                            "reason=missing_note_or_token"
+                    )
+                    return false
+                }
                 return saveCompletedTrialNote(note, noteToken)
             }
             if (normalized == "RESETPARTICIPANT") {
@@ -88,7 +97,12 @@ class ExperimentTrialLogger private constructor(
             if (normalized.length != 1) return false
 
             when (normalized[0]) {
-                'S' -> if (startTrial(targetObject, eventTimestampMs)) onTrialStarted()
+                'S' -> if (startTrial(
+                        targetObject,
+                        eventTimestampMs,
+                        requestCause = "manual_S_command"
+                    )
+                ) onTrialStarted()
                 'R' -> recordRecoverySuccess(eventTimestampMs, expectedTarget, expectedCondition)
                 'T' -> incrementWrongTargetCount()
                 'O' -> incrementOvershootCount()
@@ -137,8 +151,30 @@ class ExperimentTrialLogger private constructor(
     )
 
     @Throws(IOException::class)
-    fun acceptTarget(targetObject: String, eventTimestampMs: Long): TargetAcceptance =
+    fun acceptTarget(
+        targetObject: String,
+        eventTimestampMs: Long,
+        requestCause: String = "participant_single_target_request"
+    ): TargetAcceptance =
         synchronized(ExperimentSession.stateLock) {
+            Log.i(
+                TAG,
+                "TARGET SELECTION RECEIVED: cause=$requestCause, " +
+                    "participant=$participantId, target=$targetObject"
+            )
+            val session = ExperimentSession.current(appContext)
+            if (session.mode != ExperimentSession.Mode.EXPERIMENT ||
+                session.participantId != participantId
+            ) {
+                Log.w(
+                    TAG,
+                    "Target request rejected: experiment participant is no longer active"
+                )
+                return@synchronized TargetAcceptance(
+                    accepted = false,
+                    message = "Experiment session is unavailable."
+                )
+            }
             val active = activeRecord()
             val pendingNote = pendingNoteRecord()
             if (active != null || pendingNote != null) {
@@ -188,7 +224,7 @@ class ExperimentTrialLogger private constructor(
                     "All planned trials are complete.",
                     clearRejectedTarget = true
                 )
-            val selectedCondition = ExperimentSession.current(appContext).condition
+            val selectedCondition = session.condition
             if (selectedCondition != plannedTrial.condition) {
                 val warning = "Wrong condition selected. Participant $participantId must run " +
                     "Condition ${plannedTrial.condition} next."
@@ -204,7 +240,8 @@ class ExperimentTrialLogger private constructor(
                 targetObject = targetObject,
                 eventTimestampMs = eventTimestampMs,
                 plannedTrial = plannedTrial,
-                invalidTargetCount = preferences.getInt(invalidTargetCountKey, 0)
+                invalidTargetCount = preferences.getInt(invalidTargetCountKey, 0),
+                requestCause = requestCause
             )
             if (!started) {
                 return@synchronized TargetAcceptance(
@@ -240,7 +277,11 @@ class ExperimentTrialLogger private constructor(
         )
     }
 
-    private fun startTrial(targetObject: String, eventTimestampMs: Long): Boolean {
+    private fun startTrial(
+        targetObject: String,
+        eventTimestampMs: Long,
+        requestCause: String
+    ): Boolean {
         if (!targetObject.equals("banana", ignoreCase = true)) {
             Log.w(TAG, "Manual S ignored: the active target must be banana.")
             return false
@@ -257,7 +298,8 @@ class ExperimentTrialLogger private constructor(
             targetObject,
             eventTimestampMs,
             plannedTrial,
-            preferences.getInt(invalidTargetCountKey, 0)
+            preferences.getInt(invalidTargetCountKey, 0),
+            requestCause
         )
         if (started && !preferences.edit().remove(invalidTargetCountKey).commit()) {
             throw IOException("Trial started but invalid target count could not be cleared")
@@ -269,12 +311,47 @@ class ExperimentTrialLogger private constructor(
         targetObject: String,
         eventTimestampMs: Long,
         plannedTrial: PlannedExperimentTrial,
-        invalidTargetCount: Int
+        invalidTargetCount: Int,
+        requestCause: String
     ): Boolean {
+        val session = ExperimentSession.current(appContext)
+        if (session.mode != ExperimentSession.Mode.EXPERIMENT ||
+            session.participantId != participantId
+        ) {
+            Log.w(
+                TAG,
+                "TRIAL START REQUEST REJECTED: cause=$requestCause, " +
+                    "reason=experiment_participant_not_active"
+            )
+            return false
+        }
+        if (!targetObject.equals("banana", ignoreCase = true)) {
+            Log.w(
+                TAG,
+                "TRIAL START REQUEST REJECTED: cause=$requestCause, target=$targetObject"
+            )
+            return false
+        }
+        if (session.condition != plannedTrial.condition) {
+            Log.w(
+                TAG,
+                "TRIAL START REQUEST REJECTED: cause=$requestCause, " +
+                    "selected_condition=${session.condition}, " +
+                    "planned_condition=${plannedTrial.condition}"
+            )
+            return false
+        }
         if (activeRecord() != null || pendingNoteRecord() != null) {
             Log.w(TAG, "A trial is already active")
             return false
         }
+        Log.i(
+            TAG,
+            "TRIAL START REQUEST: cause=$requestCause, participant=$participantId, " +
+                "condition=${plannedTrial.condition}, " +
+                "condition_trial_number=${plannedTrial.conditionTrialNumber}, " +
+                "target=$targetObject"
+        )
 
         val record = TrialRecord(
             participantId = participantId,
@@ -468,9 +545,15 @@ class ExperimentTrialLogger private constructor(
         record.trialEndTime = formatTimestamp(eventTimestampMs)
         record.notesPending = true
         record.noteToken = UUID.randomUUID().toString()
+        val noteToken = record.noteToken
         activePlannedTrial = null
         persist()
         logActiveTrialCleared(record, transitionReason)
+        Log.i(TAG, "PENDING NOTE CREATED")
+        Log.i(TAG, "Participant: ${record.participantId}")
+        Log.i(TAG, "Condition: ${record.condition}")
+        Log.i(TAG, "Condition trial: ${record.conditionTrialNumber}")
+        Log.i(TAG, "Token: $noteToken")
         Log.i(TAG, "TRIAL ENDED: ${record.trialEndTime}")
         Log.i(TAG, "Outcome: $outcome")
         Log.i(
@@ -488,19 +571,28 @@ class ExperimentTrialLogger private constructor(
     @Throws(IOException::class)
     private fun saveCompletedTrialNote(note: String, noteToken: String): Boolean {
         val record = pendingNoteRecord()
-        if (record == null || record.noteToken != noteToken) {
-            Log.w(TAG, "Note rejected: no matching completed trial is waiting for a note")
+        val expectedToken = record?.noteToken?.takeIf { it.isNotBlank() }
+        if (record == null || expectedToken != noteToken) {
+            val reason = if (record == null) "no_pending_completed_trial" else "token_mismatch"
+            Log.w(
+                TAG,
+                "NOTE REJECTED: submitted_token=$noteToken, " +
+                    "expected_token=${expectedToken ?: "none"}, reason=$reason"
+            )
             return false
         }
         record.notes = note
         record.notesPending = false
         record.noteToken = ""
+        record.noteResolved = true
         persist()
         Log.i(
             TAG,
-            "NOTE SAVED: condition=${record.condition}, " +
+            "NOTE SAVED: token=$noteToken, participant=${record.participantId}, " +
+                "condition=${record.condition}, " +
                 "condition_trial_number=${record.conditionTrialNumber}"
         )
+        Log.i(TAG, "PENDING NOTE CLEARED: reason=note_saved")
         val nextCondition = nextTrialSlot()?.condition
         ExperimentSession.updateConditionFromPlan(
             appContext,
@@ -511,7 +603,9 @@ class ExperimentTrialLogger private constructor(
     }
 
     fun pendingNoteToken(): String? = synchronized(ExperimentSession.stateLock) {
-        pendingNoteRecord()?.noteToken?.takeIf { it.isNotBlank() }
+        val token = pendingNoteRecord()?.noteToken?.takeIf { it.isNotBlank() }
+        Log.i(TAG, "PENDING NOTE QUERIED: token=${token ?: "none"}")
+        token
     }
 
     fun pendingNoteOutcome(): String? = synchronized(ExperimentSession.stateLock) {
@@ -614,14 +708,24 @@ class ExperimentTrialLogger private constructor(
         }
 
         val activeRecord = activeRecord()
-        records.filter { it.notesPending }.forEach {
+        val pendingNotes = records.filter { it.notesPending || it.noteToken.isNotBlank() }
+        pendingNotes.forEach {
             it.notesPending = false
             it.noteToken = ""
+            it.noteResolved = true
         }
         activePlannedTrial = null
         progressionGeneration++
         val firstCondition = design.conditionOrder.first()
         persist(clearInvalidTargetCount = true)
+        pendingNotes.forEach {
+            Log.i(
+                TAG,
+                "PENDING NOTE CLEARED: reason=reset, participant=${it.participantId}, " +
+                    "condition=${it.condition}, " +
+                    "condition_trial_number=${it.conditionTrialNumber}"
+            )
+        }
         ExperimentSession.updateConditionFromPlan(appContext, firstCondition)
         if (activeRecord != null) logActiveTrialCleared(activeRecord, "reset")
         Log.i(TAG, "PARTICIPANT RESET: $participantId")
@@ -941,6 +1045,7 @@ class ExperimentTrialLogger private constructor(
         var notes: String = "",
         var notesPending: Boolean = false,
         var noteToken: String = "",
+        var noteResolved: Boolean = false,
         val progressionGeneration: Int = 0
     ) {
         fun toJson() = JSONObject().apply {
@@ -962,6 +1067,7 @@ class ExperimentTrialLogger private constructor(
             put("notes", notes)
             put("notes_pending", notesPending)
             put("note_token", noteToken)
+            put("note_resolved", noteResolved)
             put("progression_generation", progressionGeneration)
         }
 
@@ -1007,6 +1113,7 @@ class ExperimentTrialLogger private constructor(
                 notes = json.optString("notes", ""),
                 notesPending = json.optBoolean("notes_pending", false),
                 noteToken = json.optString("note_token", ""),
+                noteResolved = json.optBoolean("note_resolved", false),
                 progressionGeneration = json.optInt("progression_generation", 0)
             )
         }
@@ -1163,8 +1270,23 @@ class ExperimentTrialLogger private constructor(
                     existing.outcome = record.outcome
                     existing.trialEndTime = record.trialEndTime
                     if (record.notes.isNotEmpty()) existing.notes = record.notes
-                    existing.notesPending = record.notesPending
-                    existing.noteToken = record.noteToken
+                    when {
+                        existing.noteResolved || record.noteResolved -> {
+                            existing.notesPending = false
+                            existing.noteToken = ""
+                            existing.noteResolved = true
+                        }
+                        existing.notesPending && existing.noteToken.isNotBlank() -> Unit
+                        record.notesPending && record.noteToken.isNotBlank() -> {
+                            existing.notesPending = true
+                            existing.noteToken = record.noteToken
+                        }
+                        else -> {
+                            existing.notesPending = record.notesPending
+                            existing.noteToken = record.noteToken
+                            existing.noteResolved = record.noteResolved
+                        }
+                    }
                 }
             }
             return consolidated.values.toMutableList()

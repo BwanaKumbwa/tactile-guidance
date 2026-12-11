@@ -98,17 +98,20 @@ function global:Get-HansExperimentBroadcastResult {
 function global:Save-HansExperimentNote {
     param([string]$NoteToken)
 
-    if (-not $NoteToken) {
-        $pendingResponse = Send-HansExperimentCommand -Command 'PENDING_NOTE'
-        $pendingResult = Get-HansExperimentBroadcastResult -Output $pendingResponse
-        if ($pendingResult.ResultCode -ne 1 -or
-            -not $pendingResult.Data.StartsWith('PENDING_NOTE:')
-        ) {
-            Write-Host 'No completed trial is waiting for a note. Nothing was changed.'
-            return
-        }
-        $NoteToken = $pendingResult.Data.Substring('PENDING_NOTE:'.Length)
+    $pendingResponse = Send-HansExperimentCommand -Command 'PENDING_NOTE'
+    $pendingResult = Get-HansExperimentBroadcastResult -Output $pendingResponse
+    if ($pendingResult.ResultCode -ne 1 -or
+        -not $pendingResult.Data.StartsWith('PENDING_NOTE:')
+    ) {
+        Write-Host 'No completed trial is waiting for a note. Nothing was changed.'
+        return
     }
+
+    $currentToken = $pendingResult.Data.Substring('PENDING_NOTE:'.Length)
+    if ($NoteToken -and $NoteToken -cne $currentToken) {
+        throw "The pending note token changed before the prompt. Expected '$currentToken'; received '$NoteToken'. Nothing was changed."
+    }
+    $NoteToken = $currentToken
 
     $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
     $saveResponse = Send-HansExperimentCommand `
