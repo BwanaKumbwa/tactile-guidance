@@ -252,6 +252,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     override fun onStart() {
         super.onStart()
         experimentCommandControls.start()
+        try {
+            ExperimentTrialLogger.forCurrentSession(this)?.printNextTrialSummary()
+        } catch (error: Exception) {
+            Log.e("HANS", "Could not load participant experiment design", error)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -318,16 +323,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     Log.i("HANS_DIAG", statusText)
                 }
             },
-            onGraspConfirmed = { graspedItem, eventTimestampMs, trialNumberAtUtterance ->
+            onGraspConfirmed = { graspedItem, eventTimestampMs, conditionTrialAtUtterance ->
                 runOnUiThread {
-                    if (graspedItem != "none" && trialNumberAtUtterance != null) {
+                    if (graspedItem != "none" && conditionTrialAtUtterance != null) {
                         try {
                             ExperimentTrialLogger.forCurrentSession(this)?.handleCommand(
                                 command = "Y",
                                 targetObject = graspedItem,
                                 eventTimestampMs = eventTimestampMs,
                                 expectedTarget = graspedItem,
-                                expectedTrialNumber = trialNumberAtUtterance
+                                expectedConditionTrialNumber = conditionTrialAtUtterance,
+                                expectedCondition = ExperimentSession.current(this).condition
                             )
                         } catch (error: IOException) {
                             Log.e("HANS", "Could not record automatic trial success", error)
@@ -988,7 +994,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                                 val eventTimestampMs = System.currentTimeMillis()
                                 val session = ExperimentSession.current(this@MainActivity)
                                 val trialNumber = session.participantId?.let {
-                                    ExperimentTrialLogger.activeTrialNumber(this@MainActivity, it)
+                                    ExperimentTrialLogger.activeConditionTrialNumber(this@MainActivity, it)
                                 }
                                 val conversationWriteReady = CountDownLatch(1)
                                 logConversationTurn(
@@ -1346,8 +1352,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
     ) {
         val session = ExperimentSession.current(this)
         val participantId = session.participantId ?: return
-        val trialNumber = ExperimentTrialLogger.activeTrialNumber(this, participantId) ?: return
-        if (recoverySuccessRecordedTrial == trialNumber) return
+        val conditionTrialNumber =
+            ExperimentTrialLogger.activeConditionTrialNumber(this, participantId) ?: return
+        if (recoverySuccessRecordedTrial == conditionTrialNumber) return
 
         try {
             val recorded = ExperimentTrialLogger.forCurrentSession(this)
@@ -1355,9 +1362,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                     eventTimestampMs = eventTimestampMs,
                     targetObject = target,
                     condition = condition,
-                    trialNumber = trialNumber
+                    conditionTrialNumber = conditionTrialNumber
                 ) ?: false
-            if (recorded) recoverySuccessRecordedTrial = trialNumber
+            if (recorded) recoverySuccessRecordedTrial = conditionTrialNumber
         } catch (error: IOException) {
             Log.e("HANS", "Could not record automatic recovery success", error)
         }
@@ -1369,32 +1376,42 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         visibleObjects: List<ExperimentGuidanceMonitor.VisibleObject>,
         eventTimestampMs: Long,
         startTrial: Boolean = true
-    ) {
+    ): ExperimentTrialLogger.TargetAcceptance {
         val selectionEvent = target.lowercase(Locale.ROOT) to eventTimestampMs
-        if (lastTargetSelectionEvent == selectionEvent) return
+        if (lastTargetSelectionEvent == selectionEvent) {
+            return ExperimentTrialLogger.TargetAcceptance(true, "")
+        }
         lastTargetSelectionEvent = selectionEvent
 
         val experiment = ExperimentSession.current(this)
+        var plannedTrial: PlannedExperimentTrial? = null
+        var targetAcceptance = ExperimentTrialLogger.TargetAcceptance(true, "")
         if (startTrial && experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
-            val participantId = experiment.participantId
-            val previousTrialNumber = participantId?.let {
-                ExperimentTrialLogger.activeTrialNumber(this, it)
-            }
-            try {
-                ExperimentTrialLogger.forCurrentSession(this)?.handleCommand(
-                    command = "S",
+            targetAcceptance = try {
+                ExperimentTrialLogger.forCurrentSession(this)?.acceptTarget(
                     targetObject = target,
                     eventTimestampMs = eventTimestampMs
+                ) ?: ExperimentTrialLogger.TargetAcceptance(
+                    accepted = false,
+                    message = "Experiment session is unavailable.",
+                    clearRejectedTarget = true
                 )
-            } catch (error: IOException) {
-                Log.e("HANS", "Could not start trial for accepted target", error)
+            } catch (error: Exception) {
+                Log.e("HANS", "Could not accept target for experiment trial", error)
+                return ExperimentTrialLogger.TargetAcceptance(
+                    accepted = false,
+                    message = "I could not start the planned trial. Please try again.",
+                    clearRejectedTarget = true
+                )
             }
-            val currentTrialNumber = participantId?.let {
-                ExperimentTrialLogger.activeTrialNumber(this, it)
+            if (!targetAcceptance.accepted) {
+                if (targetAcceptance.clearRejectedTarget) {
+                    openVocabTracker.clearTarget()
+                }
+                return targetAcceptance
             }
-            if (currentTrialNumber != previousTrialNumber) {
-                recoverySuccessRecordedTrial = null
-            }
+            plannedTrial = targetAcceptance.trial
+            recoverySuccessRecordedTrial = null
         }
 
         openVocabTracker.activateTarget(target)
@@ -1406,8 +1423,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         lastGuidanceCondition = condition
         latestHandVisible.set(visibleObjects.any { it.isHand })
         cancelQueuedExperimentGuidance()
-        val notifications = experimentGuidanceMonitor.selectTarget(target, condition, visibleObjects)
+        val notifications = experimentGuidanceMonitor.selectTarget(
+            target,
+            condition,
+            visibleObjects,
+            plannedTrial?.similarObject,
+            plannedTrial?.guidanceSide
+        )
         enqueueExperimentNotifications(notifications, generation, prioritize = true)
+        return targetAcceptance
     }
 
     private fun resetTargetNotificationsForTrial() {

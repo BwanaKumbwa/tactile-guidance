@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import com.example.hans.ExperimentGuidanceMonitor
 import com.example.hans.ExperimentSession
+import com.example.hans.ExperimentTrialLogger
 import com.example.hans.ml.tracker.OpenVocabTracker
 import com.example.hans.ml.tracker.TrackedDetection
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,8 @@ class LocalHansBrain(
     private val diagnosticListener: ((String) -> Unit)? = null,
     private val onGraspConfirmed: ((String, Long, Int?) -> Unit)? = null,
     private val onTargetSelected:
-        ((String, Int, List<ExperimentGuidanceMonitor.VisibleObject>, Long) -> Unit)? = null
+        ((String, Int, List<ExperimentGuidanceMonitor.VisibleObject>, Long) ->
+            ExperimentTrialLogger.TargetAcceptance)? = null
 ) {
     companion object {
         private const val TAG = "LocalHansBrain"
@@ -199,6 +201,7 @@ class LocalHansBrain(
             }
 
             var experimentTargetSelected = false
+            var targetSelectionRejection: ExperimentTrialLogger.TargetAcceptance? = null
             for (i in 0 until toolCalls.length()) {
                 val call = toolCalls.getJSONObject(i)
                 val callId = call.getString("id")
@@ -206,18 +209,13 @@ class LocalHansBrain(
                 val name = function.getString("name")
                 val args = JSONObject(function.optString("arguments", "{}"))
 
+                val targetBeforeTool = activeTarget
                 val toolResult = executeLocalTool(
                     name,
                     args,
                     eventTimestampMs,
                     experimentTrialNumber
                 )
-                if (name == "set_target" && experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
-                    activeTarget != "none" &&
-                    (toolResult.startsWith("Target ") || toolResult.isBlank())
-                ) {
-                    experimentTargetSelected = true
-                }
                 if (
                     name == "set_target" &&
                     experiment.mode == ExperimentSession.Mode.EXPERIMENT &&
@@ -225,12 +223,22 @@ class LocalHansBrain(
                     (toolResult.startsWith("Target selected:") ||
                         toolResult.startsWith("Target successfully set"))
                 ) {
-                    onTargetSelected?.invoke(
+                    val decision = onTargetSelected?.invoke(
                         activeTarget,
                         experiment.condition ?: -1,
                         visibleExperimentObjects(),
                         eventTimestampMs
                     )
+                    if (decision == null || decision.accepted) {
+                        experimentTargetSelected = true
+                    } else {
+                        targetSelectionRejection = decision
+                        if (decision.clearRejectedTarget) {
+                            clearActiveTarget()
+                        } else {
+                            restoreActiveTarget(targetBeforeTool)
+                        }
+                    }
                 }
                 if (
                     name == "mark_grasped" &&
@@ -248,6 +256,9 @@ class LocalHansBrain(
                 })
             }
 
+            if (targetSelectionRejection != null) {
+                return@withContext targetSelectionRejection.message
+            }
             if (experimentTargetSelected || experimentGraspConfirmed) return@withContext ""
 
             val finalJson = callLlmEndpoint()
@@ -292,15 +303,24 @@ class LocalHansBrain(
             experiment.mode == ExperimentSession.Mode.EXPERIMENT && it in setOf(1, 2)
         }
         if (recoveryCondition != null) {
+            val previousTarget = activeTarget
             activeTarget = itemName
             targetList.clear()
             targetList.add(itemName)
-            onTargetSelected?.invoke(
+            val decision = onTargetSelected?.invoke(
                 itemName,
                 recoveryCondition,
                 visibleExperimentObjects(),
                 eventTimestampMs
             )
+            if (decision != null && !decision.accepted) {
+                if (decision.clearRejectedTarget) {
+                    clearActiveTarget()
+                } else {
+                    restoreActiveTarget(previousTarget)
+                }
+                return decision.message
+            }
         }
 
         diagnosticListener?.invoke("Searching for $itemName...")
@@ -332,6 +352,7 @@ class LocalHansBrain(
                     if (recoveryCondition != null) {
                         return ""
                     }
+                    val previousTarget = activeTarget
                     activeTarget = itemName
                     targetList.clear()
                     targetList.add(itemName)
@@ -340,7 +361,7 @@ class LocalHansBrain(
                         experiment.mode == ExperimentSession.Mode.EXPERIMENT && it == 0
                     }
                     if (conditionZero != null) {
-                        onTargetSelected?.invoke(
+                        val decision = onTargetSelected?.invoke(
                             itemName,
                             conditionZero,
                             visibleExperimentObjects() + ExperimentGuidanceMonitor.VisibleObject(
@@ -350,6 +371,14 @@ class LocalHansBrain(
                             ),
                             eventTimestampMs
                         )
+                        if (decision != null && !decision.accepted) {
+                            if (decision.clearRejectedTarget) {
+                                clearActiveTarget()
+                            } else {
+                                restoreActiveTarget(previousTarget)
+                            }
+                            return decision.message
+                        }
                         return ""
                     }
                     return "Found your $itemName. Guiding you towards it."
@@ -429,8 +458,7 @@ class LocalHansBrain(
             }
 
             "clear_target_list" -> {
-                activeTarget = "none"
-                targetList.clear()
+                clearActiveTarget()
                 "Target list cleared and navigation stopped."
             }
 
@@ -444,6 +472,17 @@ class LocalHansBrain(
             selectedTarget = activeTarget,
             visibleObjects = visibleExperimentObjects()
         )
+
+    private fun clearActiveTarget() {
+        activeTarget = "none"
+        targetList.clear()
+    }
+
+    private fun restoreActiveTarget(target: String) {
+        activeTarget = target
+        targetList.clear()
+        if (target != "none") targetList.add(target)
+    }
 
     private fun visibleExperimentObjects(): List<ExperimentGuidanceMonitor.VisibleObject> =
         latestDetections.filter {
@@ -545,16 +584,26 @@ class LocalHansBrain(
                 val item = lower.replace("find", "").replace("guide me to", "").replace("locate", "").replace("the", "").trim()
                 val matched = matchValidTarget(item)
                 if (matched != null) {
+                    val previousTarget = activeTarget
                     activeTarget = matched
                     val experiment = ExperimentSession.current(context)
                     if (experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
-                        onTargetSelected?.invoke(
+                        val decision = onTargetSelected?.invoke(
                             matched,
                             experiment.condition ?: -1,
                             visibleExperimentObjects(),
                             eventTimestampMs
                         )
-                        ""
+                        if (decision == null || decision.accepted) {
+                            ""
+                        } else {
+                            if (decision.clearRejectedTarget) {
+                                clearActiveTarget()
+                            } else {
+                                restoreActiveTarget(previousTarget)
+                            }
+                            decision.message
+                        }
                     } else {
                         "Looking for $matched."
                     }

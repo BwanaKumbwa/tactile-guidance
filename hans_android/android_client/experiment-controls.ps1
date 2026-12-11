@@ -34,16 +34,37 @@ if ($global:HansExperimentPreviousRAlias) {
 }
 
 function global:Send-HansExperimentCommand {
-    param([Parameter(Mandatory = $true)][string]$Command)
+    param(
+        [Parameter(Mandatory = $true)][string]$Command,
+        [string]$Note
+    )
 
-    & $global:HansExperimentAdbPath shell am broadcast `
-        -a com.example.hans.EXPERIMENT_COMMAND `
-        -p $global:HansExperimentPackage `
-        --es command $Command
+    $arguments = @(
+        'shell', 'am', 'broadcast',
+        '-a', 'com.example.hans.EXPERIMENT_COMMAND',
+        '-p', $global:HansExperimentPackage,
+        '--es', 'command', $Command
+    )
+    if ($PSBoundParameters.ContainsKey('Note')) {
+        $arguments += @('--es', 'note', $Note)
+    }
+
+    & $global:HansExperimentAdbPath @arguments
 
     if ($LASTEXITCODE -ne 0) {
         throw "ADB failed to send experiment command '$Command' (exit code $LASTEXITCODE)."
     }
+}
+
+function global:Save-HansExperimentNote {
+    $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
+    Send-HansExperimentCommand -Command 'NOTE' -Note $note
+}
+
+function global:Complete-HansExperimentTrial {
+    param([Parameter(Mandatory = $true)][string]$Command)
+    Send-HansExperimentCommand $Command
+    Save-HansExperimentNote
 }
 
 function global:Get-HansExperimentParticipantId {
@@ -202,10 +223,11 @@ function global:s { Send-HansExperimentCommand 's' }
 function global:r { Send-HansExperimentCommand 'r' }
 function global:t { Send-HansExperimentCommand 't' }
 function global:o { Send-HansExperimentCommand 'o' }
-function global:y { Send-HansExperimentCommand 'y' }
-function global:n { Send-HansExperimentCommand 'n' }
-function global:f { Send-HansExperimentCommand 'f' }
+function global:y { Complete-HansExperimentTrial 'y' }
+function global:n { Complete-HansExperimentTrial 'n' }
+function global:f { Complete-HansExperimentTrial 'f' }
 function global:c { Send-HansExperimentCommand 'c' }
+function global:notes { Save-HansExperimentNote }
 $global:HansExperimentControlsLoaded = $true
 
 function global:Remove-HansExperimentControls {
@@ -213,7 +235,9 @@ function global:Remove-HansExperimentControls {
         'Send-HansExperimentCommand', 'Get-HansExperimentParticipantId',
         'Get-HansExperimentCsvBytes', 'Test-HansExperimentRemoteFile',
         'log', 'exportlog', 'clearlog',
-        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'Remove-HansExperimentControls'
+        'Save-HansExperimentNote', 'Complete-HansExperimentTrial',
+        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes',
+        'Remove-HansExperimentControls'
     )) {
         Remove-Item "Function:\$name" -ErrorAction SilentlyContinue
     }
@@ -228,5 +252,7 @@ function global:Remove-HansExperimentControls {
 }
 
 Write-Host "Experiment controls loaded for $global:HansExperimentPackage."
-Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; use log, exportlog, or clearlog for participant files.'
+Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; y/n/f prompt for a trial note.'
+Write-Host 'After a spoken automatic Y, use notes to enter the note before the next trial.'
+Write-Host 'Use log, exportlog, or clearlog for participant files.'
 Write-Host 'Run Remove-HansExperimentControls to restore the original PowerShell r alias.'

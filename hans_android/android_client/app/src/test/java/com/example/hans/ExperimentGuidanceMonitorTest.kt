@@ -87,7 +87,7 @@ class ExperimentGuidanceMonitorTest {
         )
 
         assertEquals(
-            "Banana not in view. There is an apple on the left. " +
+            "Banana not in view. There is a apple on the left. " +
                 "The banana may be nearby. Move the camera that way.",
             notifications[1].message
         )

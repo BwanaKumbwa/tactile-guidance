@@ -38,7 +38,9 @@ class ExperimentGuidanceMonitor {
     fun selectTarget(
         selectedTarget: String,
         selectedCondition: Int,
-        visibleObjects: List<VisibleObject>
+        visibleObjects: List<VisibleObject>,
+        plannedSimilarObject: String? = null,
+        plannedGuidanceSide: String? = null
     ): List<Notification> {
         target = selectedTarget
         condition = selectedCondition
@@ -66,7 +68,13 @@ class ExperimentGuidanceMonitor {
             initialRecoverySent = true
             notifications += Notification(
                 NotificationType.INITIAL_RECOVERY,
-                handleTargetNotVisible(selectedCondition, selectedTarget, visibleObjects)
+                handleTargetNotVisible(
+                    selectedCondition,
+                    selectedTarget,
+                    visibleObjects,
+                    plannedSimilarObject,
+                    plannedGuidanceSide
+                )
             )
         }
         if (targetVisible) {
@@ -172,7 +180,9 @@ class ExperimentGuidanceMonitor {
     fun handleTargetNotVisible(
         selectedCondition: Int,
         selectedTarget: String,
-        visibleObjects: List<VisibleObject>
+        visibleObjects: List<VisibleObject>,
+        plannedSimilarObject: String? = null,
+        plannedGuidanceSide: String? = null
     ): String {
         val displayTarget = selectedTarget.replaceFirstChar { it.uppercase(Locale.ROOT) }
         if (isTargetVisible(selectedTarget, visibleObjects)) {
@@ -183,17 +193,17 @@ class ExperimentGuidanceMonitor {
             1 -> "$displayTarget is not currently in the field of view. " +
                 "Move the camera around to look for it. I will notify you when it is detected."
             2 -> {
-                val reference = findReferenceObject(selectedTarget, visibleObjects)
+                val referenceLabel = plannedSimilarObject
+                    ?: findReferenceObject(selectedTarget, visibleObjects)?.label
                     ?: return "Condition 2 not possible, no semantically similar object in view"
-                val direction = if (reference.centerX < 0.5f) "left" else "right"
-                val article = if (
-                    reference.label.firstOrNull()?.lowercaseChar()?.let { it in "aeiou" } == true
-                ) {
-                    "an"
-                } else {
-                    "a"
+                val direction = when (plannedGuidanceSide) {
+                    "L" -> "left"
+                    "R" -> "right"
+                    else -> findReferenceObject(selectedTarget, visibleObjects)
+                        ?.let { if (it.centerX < 0.5f) "left" else "right" }
+                        ?: return "Condition 2 not possible, no semantically similar object in view"
                 }
-                "$displayTarget not in view. There is $article ${reference.label} on the $direction. " +
+                "$displayTarget not in view. There is a $referenceLabel on the $direction. " +
                     "The ${selectedTarget.lowercase(Locale.ROOT)} may be nearby. Move the camera that way."
             }
             else -> ""

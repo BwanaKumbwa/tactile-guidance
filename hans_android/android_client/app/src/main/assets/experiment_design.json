@@ -1,0 +1,4022 @@
+{
+    "P1": {
+        "participant_id": 1,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P2": {
+        "participant_id": 2,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ]
+        }
+    },
+    "P3": {
+        "participant_id": 3,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P4": {
+        "participant_id": 4,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ]
+        }
+    },
+    "P5": {
+        "participant_id": 5,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P6": {
+        "participant_id": 6,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ]
+        }
+    },
+    "P7": {
+        "participant_id": 7,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P8": {
+        "participant_id": 8,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ]
+        }
+    },
+    "P9": {
+        "participant_id": 9,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P10": {
+        "participant_id": 10,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ]
+        }
+    },
+    "P11": {
+        "participant_id": 11,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P12": {
+        "participant_id": 12,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ]
+        }
+    },
+    "P13": {
+        "participant_id": 13,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    },
+    "P14": {
+        "participant_id": 14,
+        "condition_order": [
+            0,
+            1,
+            2
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                }
+            ]
+        }
+    },
+    "P15": {
+        "participant_id": 15,
+        "condition_order": [
+            0,
+            2,
+            1
+        ],
+        "blocks": {
+            "condition_0": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ],
+            "condition_2": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": "apple",
+                    "guidance_side": "R"
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": "apple",
+                    "guidance_side": "L"
+                }
+            ],
+            "condition_1": [
+                {
+                    "trial": 1,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 2,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 3,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 4,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 5,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 6,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 7,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 8,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 9,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 10,
+                    "target_object": "banana",
+                    "target_position": "R",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 11,
+                    "target_object": "banana",
+                    "target_position": "L",
+                    "similar_object": null,
+                    "guidance_side": null
+                },
+                {
+                    "trial": 12,
+                    "target_object": "banana",
+                    "target_position": "B",
+                    "similar_object": null,
+                    "guidance_side": null
+                }
+            ]
+        }
+    }
+}

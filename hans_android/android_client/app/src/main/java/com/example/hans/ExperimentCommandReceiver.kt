@@ -20,7 +20,13 @@ class ExperimentCommandReceiver(
         }
 
         try {
-            if (!logger.handleCommand(command, targetObject(), onTrialStarted)) {
+            if (!logger.handleCommand(
+                    command = command,
+                    targetObject = targetObject(),
+                    onTrialStarted = onTrialStarted,
+                    note = intent.getStringExtra(EXTRA_NOTE)
+                )
+            ) {
                 Log.w(TAG, "Unknown experiment command: $command")
             } else if (command.trim().equals("C", ignoreCase = true)) {
                 onClose()
@@ -32,6 +38,7 @@ class ExperimentCommandReceiver(
 
     companion object {
         const val EXTRA_COMMAND = "command"
+        const val EXTRA_NOTE = "note"
         private const val TAG = "ExperimentLogger"
     }
 }

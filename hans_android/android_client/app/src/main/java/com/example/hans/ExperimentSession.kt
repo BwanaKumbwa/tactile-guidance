@@ -28,12 +28,18 @@ object ExperimentSession {
 
     fun startExperiment(context: Context, participantId: String) {
         synchronized(stateLock) {
-            val activeTrialCondition =
-                ExperimentTrialLogger.activeTrialCondition(context, participantId)
+            val design = ExperimentDesign.load(context, participantId)
+            val expectedCondition =
+                ExperimentTrialLogger.expectedNextCondition(context, design)
             preferences(context).edit()
                 .putString(KEY_MODE, Mode.EXPERIMENT.name)
-                .putString(KEY_PARTICIPANT_ID, participantId)
-                .putInt(KEY_CONDITION, activeTrialCondition ?: 0)
+                .putString(KEY_PARTICIPANT_ID, design.participantId)
+                .putInt(
+                    KEY_CONDITION,
+                    ExperimentTrialLogger.activeTrialCondition(context, design.participantId)
+                        ?: expectedCondition
+                        ?: design.conditionOrder.last()
+                )
                 .apply()
         }
     }
@@ -48,9 +54,18 @@ object ExperimentSession {
             ) {
                 return false
             }
+            val design = ExperimentDesign.load(context, participantId)
+            val expectedCondition = ExperimentTrialLogger.expectedNextCondition(context, design)
+            if (condition != expectedCondition) return false
 
             preferences(context).edit().putInt(KEY_CONDITION, condition).apply()
             return true
+        }
+    }
+
+    internal fun updateConditionFromPlan(context: Context, condition: Int) {
+        synchronized(stateLock) {
+            preferences(context).edit().putInt(KEY_CONDITION, condition).apply()
         }
     }
 

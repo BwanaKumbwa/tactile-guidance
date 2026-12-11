@@ -53,7 +53,8 @@ class ExperimentConversationCsv private constructor(
             timestamp = ExperimentTrialLogger.formatTimestamp(epochMillis),
             participantId = participantId,
             trialNumber = trialNumberOverride
-                ?: ExperimentTrialLogger.activeTrialNumber(appContext, participantId)?.toString()
+                ?: ExperimentTrialLogger.activeConditionTrialNumber(appContext, participantId)
+                    ?.toString()
                 ?: "NA",
             condition = session.condition?.toString() ?: "NA",
             speaker = speaker,

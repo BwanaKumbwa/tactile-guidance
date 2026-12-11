@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
+import java.io.IOException
 import androidx.appcompat.app.AppCompatActivity
 
 class ExperimentSetupActivity : AppCompatActivity() {
@@ -21,7 +22,16 @@ class ExperimentSetupActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            ExperimentSession.startExperiment(applicationContext, participantId)
+            try {
+                ExperimentSession.startExperiment(applicationContext, participantId)
+            } catch (error: IOException) {
+                participantIdInput.error = "Could not load experiment design."
+                return@setOnClickListener
+            } catch (error: IllegalArgumentException) {
+                participantIdInput.error = error.message ?: "Participant is not in the experiment design."
+                participantIdInput.requestFocus()
+                return@setOnClickListener
+            }
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         }

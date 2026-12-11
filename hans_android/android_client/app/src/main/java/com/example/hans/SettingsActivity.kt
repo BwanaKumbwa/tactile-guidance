@@ -122,9 +122,23 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         experimentConditionCard.visibility = View.VISIBLE
+        val participantId = session.participantId
+        val activeTrial = participantId?.let {
+            ExperimentTrialLogger.activeConditionTrialNumber(this, it) != null
+        } ?: false
+        val expectedCondition = participantId?.let {
+            val design = ExperimentDesign.load(this, it)
+            ExperimentTrialLogger.expectedNextCondition(this, design)
+        }
+        val displayedCondition = if (activeTrial) {
+            ExperimentTrialLogger.activeTrialCondition(this, participantId!!) ?: session.condition ?: 0
+        } else {
+            expectedCondition ?: session.condition ?: 0
+        }
+
         bindingCondition = true
         conditionGroup.check(
-            when (session.condition ?: 0) {
+            when (displayedCondition) {
                 1 -> R.id.experimentCondition1
                 2 -> R.id.experimentCondition2
                 else -> R.id.experimentCondition0
@@ -132,18 +146,30 @@ class SettingsActivity : AppCompatActivity() {
         )
         bindingCondition = false
 
-        val trialActive = session.participantId?.let {
-            ExperimentTrialLogger.hasActiveTrial(this, it)
-        } ?: false
-        conditionGroup.isEnabled = !trialActive
+        conditionGroup.isEnabled = !activeTrial && expectedCondition != null
         for (index in 0 until conditionGroup.childCount) {
-            conditionGroup.getChildAt(index).isEnabled = !trialActive
+            val child = conditionGroup.getChildAt(index)
+            val childCondition = when (child.id) {
+                R.id.experimentCondition0 -> 0
+                R.id.experimentCondition1 -> 1
+                R.id.experimentCondition2 -> 2
+                else -> -1
+            }
+            child.isEnabled =
+                !activeTrial && expectedCondition != null && childCondition == expectedCondition
         }
         conditionStatus.setText(
-            if (trialActive) {
-                R.string.condition_locked_during_trial
+            if (activeTrial) {
+                getString(R.string.condition_locked_during_trial)
+            } else if (
+                participantId != null &&
+                ExperimentTrialLogger.hasPendingNote(this, participantId)
+            ) {
+                getString(R.string.trial_note_required)
+            } else if (expectedCondition == null) {
+                getString(R.string.experiment_design_complete)
             } else {
-                R.string.experiment_condition_description
+                getString(R.string.experiment_condition_order, expectedCondition)
             }
         )
     }
