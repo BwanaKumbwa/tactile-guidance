@@ -87,6 +87,28 @@ function global:Get-HansExperimentBroadcastResult {
     }
 }
 
+function global:Get-HansExperimentTrialOutcome {
+    param(
+        [Parameter(Mandatory = $true)][string]$Command,
+        [Parameter(Mandatory = $true)][string]$BroadcastOutput
+    )
+
+    $result = Get-HansExperimentBroadcastResult -Output $BroadcastOutput
+    $expectedOutcome = switch ($Command.Trim().ToLowerInvariant()) {
+        'y' { 'success' }
+        'n' { 'participant_failure' }
+        'f' { 'technical_failure' }
+        default { throw "Unsupported trial-ending command '$Command'." }
+    }
+
+    $expectedResponse = "TRIAL_ENDED:$expectedOutcome"
+    if ($result.Data -cne $expectedResponse) {
+        throw "Android did not confirm that the trial ended. $($result.Data)"
+    }
+
+    return $expectedOutcome
+}
+
 function global:resetparticipant {
     $participantId = Get-HansExperimentParticipantId
     $confirmation = Read-Host "Type $participantId to reset only this participant's experiment progress"
@@ -101,13 +123,10 @@ function global:resetparticipant {
 function global:Complete-HansExperimentTrial {
     param([Parameter(Mandatory = $true)][string]$Command)
     $response = Send-HansExperimentCommand -Command $Command
-    $result = Get-HansExperimentBroadcastResult -Output $response
-    $match = [regex]::Match($result.Data, '^TRIAL_ENDED:(success|participant_failure|technical_failure)$')
-    if ($result.ResultCode -ne 1 -or -not $match.Success) {
-        throw "Android did not confirm that the trial ended. $($result.Data)"
-    }
-
-    Write-Host "Trial ended as $($match.Groups[1].Value)."
+    $outcome = Get-HansExperimentTrialOutcome `
+        -Command $Command `
+        -BroadcastOutput $response
+    Write-Host "Trial ended as $outcome."
 }
 
 function global:Get-HansExperimentParticipantId {
@@ -278,6 +297,7 @@ function global:Remove-HansExperimentControls {
         'log', 'exportlog', 'clearlog',
         'Complete-HansExperimentTrial',
         'Get-HansExperimentBroadcastResult',
+        'Get-HansExperimentTrialOutcome',
         's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'resetparticipant',
         'Remove-HansExperimentControls'
     )) {
