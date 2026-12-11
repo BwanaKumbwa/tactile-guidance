@@ -1,11 +1,19 @@
 package com.example.hans
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.hans.ai.LocalHansBrain
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -141,6 +149,196 @@ class ExperimentSessionTrialTest {
             val next = targetLogger.acceptTarget("banana", 1_700_000_103_000L)
             assertTrue(next.accepted)
             assertEquals(2, next.trial?.conditionTrialNumber)
+        } finally {
+            restore(sessionPreferences, sessionKeys, previousSessionValues)
+            restore(trialPreferences, trialKeys, previousTrialValues)
+            previousFiles.forEach { (file, contents) ->
+                if (contents == null) {
+                    file.delete()
+                } else {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(contents)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun endTrialBroadcastAcknowledgesLoggerOutcomeAndRejectsMissingActiveTrial() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val participantId = "15"
+        val sessionPreferences =
+            context.getSharedPreferences("experiment_session", Context.MODE_PRIVATE)
+        val sessionKeys = listOf("mode", "participant_id", "condition")
+        val previousSessionValues = snapshot(sessionPreferences, sessionKeys)
+        val trialPreferences =
+            context.getSharedPreferences("experiment_trial_logs", Context.MODE_PRIVATE)
+        val trialKeys = participantTrialKeys(participantId)
+        val previousTrialValues = snapshot(trialPreferences, trialKeys)
+        val files = participantFiles(context, participantId)
+        val previousFiles = files.associateWith { file ->
+            if (file.exists()) file.readBytes() else null
+        }
+
+        try {
+            clearState(sessionPreferences, sessionKeys)
+            clearState(trialPreferences, trialKeys)
+            files.forEach(File::delete)
+
+            ExperimentSession.startExperiment(context, participantId)
+            val logger = ExperimentTrialLogger.forCurrentSession(context)!!
+
+            fun sendCommand(command: String, receiverCount: Int = 1): Triple<Int, String?, Int> {
+                var outcomeCallbackCount = 0
+                val receivers = (0 until receiverCount).map {
+                    ExperimentCommandReceiver(
+                        logger = logger,
+                        targetObject = { "banana" },
+                        onClose = {},
+                        onTrialEnded = { outcomeCallbackCount++ }
+                    )
+                }
+                receivers.forEach { receiver ->
+                    val filter = IntentFilter(ExperimentTrialLogger.COMMAND_ACTION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        context.registerReceiver(receiver, filter)
+                    }
+                }
+
+                val resultLatch = CountDownLatch(1)
+                var resultCode = -1
+                var resultData: String? = null
+                val resultReceiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        resultCode = getResultCode()
+                        resultData = getResultData()
+                        resultLatch.countDown()
+                    }
+                }
+                try {
+                    val intent = Intent(ExperimentTrialLogger.COMMAND_ACTION)
+                        .setPackage(context.packageName)
+                        .putExtra(ExperimentCommandReceiver.EXTRA_COMMAND, command)
+                    context.sendOrderedBroadcast(
+                        intent,
+                        null,
+                        resultReceiver,
+                        null,
+                        0,
+                        null,
+                        null
+                    )
+                    assertTrue(resultLatch.await(5, TimeUnit.SECONDS))
+                    return Triple(resultCode, resultData, outcomeCallbackCount)
+                } finally {
+                    receivers.forEach(context::unregisterReceiver)
+                }
+            }
+
+            listOf(
+                "N" to "participant_failure",
+                "F" to "technical_failure",
+                "Y" to "success"
+            ).forEachIndexed { index, (command, outcome) ->
+                assertTrue(
+                    logger.acceptTarget(
+                        "banana",
+                        1_700_000_500_000L + index * 2_000L
+                    ).accepted
+                )
+                val accepted = sendCommand(command, receiverCount = 2)
+                assertEquals(1, accepted.first)
+                assertEquals("TRIAL_ENDED:$outcome", accepted.second)
+                assertEquals(1, accepted.third)
+                assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+
+                val rejected = sendCommand(command)
+                assertEquals(0, rejected.first)
+                assertEquals("REJECTED:$command", rejected.second)
+                assertEquals(0, rejected.third)
+            }
+        } finally {
+            restore(sessionPreferences, sessionKeys, previousSessionValues)
+            restore(trialPreferences, trialKeys, previousTrialValues)
+            previousFiles.forEach { (file, contents) ->
+                if (contents == null) {
+                    file.delete()
+                } else {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(contents)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun repeatedBananaSelectionLogsAndStartsOnlyOneTrial() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val participantId = "14"
+        val sessionPreferences =
+            context.getSharedPreferences("experiment_session", Context.MODE_PRIVATE)
+        val sessionKeys = listOf("mode", "participant_id", "condition")
+        val previousSessionValues = snapshot(sessionPreferences, sessionKeys)
+        val trialPreferences =
+            context.getSharedPreferences("experiment_trial_logs", Context.MODE_PRIVATE)
+        val trialKeys = participantTrialKeys(participantId)
+        val previousTrialValues = snapshot(trialPreferences, trialKeys)
+        val files = participantFiles(context, participantId)
+        val previousFiles = files.associateWith { file ->
+            if (file.exists()) file.readBytes() else null
+        }
+
+        try {
+            clearState(sessionPreferences, sessionKeys)
+            clearState(trialPreferences, trialKeys)
+            files.forEach(File::delete)
+
+            ExperimentSession.startExperiment(context, participantId)
+            val logger = ExperimentTrialLogger.forCurrentSession(context)!!
+            val logBefore = readExperimentLoggerLogcat()
+            val requestTime = 1_700_000_700_000L
+
+            val first = logger.acceptTarget("banana", requestTime)
+            assertTrue(first.accepted)
+            assertEquals(1, first.trial?.conditionTrialNumber)
+
+            val duplicateDelivery = logger.acceptTarget("banana", requestTime)
+            assertTrue(duplicateDelivery.accepted)
+            assertEquals(1, duplicateDelivery.trial?.conditionTrialNumber)
+
+            val logAfter = readExperimentLoggerLogcat()
+            assertEquals(
+                1,
+                countOccurrences(logAfter, "Target accepted: banana") -
+                    countOccurrences(logBefore, "Target accepted: banana")
+            )
+            assertEquals(
+                1,
+                countOccurrences(logAfter, "TRIAL STARTED:") -
+                    countOccurrences(logBefore, "TRIAL STARTED:")
+            )
+
+            val records = JSONArray(trialPreferences.getString("trials_$participantId", "[]"))
+            assertEquals(1, records.length())
+            assertTrue(ExperimentTrialLogger.hasActiveTrial(context, participantId))
+            assertEquals(1, ExperimentTrialLogger.activeConditionTrialNumber(context, participantId))
+            assertEquals(0, trialPreferences.getInt("invalid_target_count_$participantId", 0))
+
+            val rows = File(context.filesDir, "experiment_logs/participant_14.csv")
+                .readLines()
+                .map(::parseCsvRow)
+            assertEquals(2, rows.size)
+            assertEquals("14", rows[1][0])
+            assertEquals("0", rows[1][1])
+            assertEquals("1", rows[1][2])
+            assertEquals("0", rows[1][7])
+            assertEquals("0", rows[1][11])
+            assertEquals("0", rows[1][12])
+            assertEquals("", rows[1][13])
+            assertFalse(logger.allPlannedTrialsComplete())
         } finally {
             restore(sessionPreferences, sessionKeys, previousSessionValues)
             restore(trialPreferences, trialKeys, previousTrialValues)
@@ -554,6 +752,18 @@ class ExperimentSessionTrialTest {
             File(logDirectory, "participant_${participantId}_condition_$condition.csv")
         }
     }
+
+    private fun readExperimentLoggerLogcat(): String {
+        val descriptor = InstrumentationRegistry.getInstrumentation()
+            .uiAutomation
+            .executeShellCommand("logcat -d -s ExperimentLogger:I")
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+            .bufferedReader()
+            .use { it.readText() }
+    }
+
+    private fun countOccurrences(text: String, value: String): Int =
+        text.split(value).size - 1
 
     private fun parseCsvRow(row: String): List<String> {
         val values = mutableListOf<String>()

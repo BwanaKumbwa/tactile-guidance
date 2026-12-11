@@ -24,6 +24,7 @@ class ExperimentCommandReceiver(
         }
 
         try {
+            var endedOutcome: String? = null
             val accepted = logger.handleCommand(
                 command = command,
                 targetObject = targetObject(),
@@ -31,7 +32,10 @@ class ExperimentCommandReceiver(
                 expectedParticipantId =
                     intent.getStringExtra(EXTRA_PARTICIPANT_ID),
                 onParticipantReset = onParticipantReset,
-                onTrialEnded = onTrialEnded
+                onTrialEnded = { outcome ->
+                    endedOutcome = outcome
+                    onTrialEnded(outcome)
+                }
             )
             if (!accepted) {
                 Log.w(TAG, "Experiment command rejected: $command")
@@ -43,12 +47,15 @@ class ExperimentCommandReceiver(
             } else if (command.trim().equals("RESETPARTICIPANT", ignoreCase = true)) {
                 setAcceptedResult("PARTICIPANT_RESET")
             } else if (command.trim().uppercase() in listOf("Y", "N", "F")) {
-                val outcome = when (command.trim().uppercase()) {
-                    "Y" -> "success"
-                    "N" -> "participant_failure"
-                    else -> "technical_failure"
+                val outcome = endedOutcome
+                if (outcome == null) {
+                    Log.e(TAG, "End-trial command accepted without an outcome: $command")
+                    setResultCode(RESULT_REJECTED)
+                    setResultData("REJECTED:$command")
+                    return
                 }
                 setAcceptedResult("TRIAL_ENDED:$outcome")
+                abortBroadcast()
             } else {
                 setAcceptedResult("COMMAND_ACCEPTED")
             }

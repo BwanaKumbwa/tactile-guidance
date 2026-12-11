@@ -232,7 +232,6 @@ class ExperimentTrialLogger private constructor(
             if (!preferences.edit().remove(invalidTargetCountKey).commit()) {
                 throw IOException("Trial started but invalid target count could not be cleared")
             }
-            Log.i(TAG, "Target accepted: $targetObject")
             TargetAcceptance(
                 accepted = true,
                 message = "",
