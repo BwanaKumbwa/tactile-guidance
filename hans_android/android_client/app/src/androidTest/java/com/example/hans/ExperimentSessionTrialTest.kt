@@ -80,6 +80,8 @@ class ExperimentSessionTrialTest {
             assertEquals(1, restartedTrial.trial?.conditionTrialNumber)
             assertTrue(logger.handleCommand("Y", eventTimestampMs = 1_700_000_004_000L))
             assertTrue(ExperimentTrialLogger.hasPendingNote(context, participantId))
+            val staleLogger = ExperimentTrialLogger.forCurrentSession(context)!!
+            assertTrue(staleLogger.pendingNoteToken()?.isNotBlank() == true)
 
             assertTrue(
                 logger.handleCommand(
@@ -90,20 +92,30 @@ class ExperimentSessionTrialTest {
             )
             assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
             assertFalse(ExperimentTrialLogger.hasPendingNote(context, participantId))
+            assertNull(logger.pendingNoteToken())
+            assertNull(staleLogger.pendingNoteToken())
             assertEquals(0, ExperimentSession.current(context).condition)
             assertEquals(0, ExperimentTrialLogger.expectedNextCondition(
                 context,
                 ExperimentDesign.load(context, participantId)
             ))
+            staleLogger.printParticipantStartupSummary()
+
+            val afterReset = staleLogger.acceptTarget("banana", 1_700_000_006_000L)
+            assertTrue(afterReset.accepted)
+            assertEquals(0, afterReset.trial?.condition)
+            assertEquals(1, afterReset.trial?.conditionTrialNumber)
 
             val csv = File(context.filesDir, "experiment_logs/participant_1.csv")
             val rows = csv.readLines().map(::parseCsvRow)
-            assertEquals(3, rows.size)
-            assertEquals("reset", rows[1][13])
+            assertEquals(4, rows.size)
+            assertEquals("", rows[1][13])
             assertEquals("0", rows[1][7])
             assertEquals("success", rows[2][13])
             assertEquals("0", rows[2][7])
             assertEquals("", rows[2][15])
+            assertEquals("0", rows[3][1])
+            assertEquals("1", rows[3][2])
             val conversationCsv =
                 File(context.filesDir, "experiment_logs/participant_1_conversation.csv")
             val previousConversation = previousFiles[conversationCsv]

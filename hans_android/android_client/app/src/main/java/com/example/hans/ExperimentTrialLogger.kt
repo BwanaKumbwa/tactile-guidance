@@ -68,7 +68,7 @@ class ExperimentTrialLogger private constructor(
                 return saveCompletedTrialNote(note, noteToken)
             }
             if (normalized == "RESETPARTICIPANT") {
-                if (!resetParticipantProgress(eventTimestampMs, expectedParticipantId)) return false
+                if (!resetParticipantProgress(expectedParticipantId)) return false
                 onParticipantReset()
                 printParticipantStartupSummary()
                 return true
@@ -407,15 +407,16 @@ class ExperimentTrialLogger private constructor(
         pendingNoteRecord()?.outcome?.takeIf { it.isNotBlank() }
     }
 
-    fun printNextTrialSummary() {
+    fun printNextTrialSummary() = synchronized(ExperimentSession.stateLock) {
+        refreshProgressionState()
         if (pendingNoteRecord() != null) {
             Log.i(TAG, "Notes for completed trial are required before the next trial can start.")
-            return
+            return@synchronized
         }
         val trial = nextTrialSlot()
         if (trial == null) {
             Log.i(TAG, "ALL PLANNED TRIALS COMPLETE for Participant $participantId")
-            return
+            return@synchronized
         }
 
         Log.i(TAG, "NEXT TRIAL")
@@ -435,7 +436,8 @@ class ExperimentTrialLogger private constructor(
         Log.i(TAG, "READY — arrange objects and let participant request ${trial.targetObject}")
     }
 
-    fun printParticipantStartupSummary() {
+    fun printParticipantStartupSummary() = synchronized(ExperimentSession.stateLock) {
+        refreshProgressionState()
         val expectedCondition = expectedNextCondition(appContext, design)
         Log.i(TAG, "PARTICIPANT LOADED: $participantId")
         Log.i(TAG, "CONDITION ORDER: ${design.conditionOrder.joinToString(" -> ")}")
@@ -444,10 +446,8 @@ class ExperimentTrialLogger private constructor(
     }
 
     @Throws(IOException::class)
-    private fun resetParticipantProgress(
-        eventTimestampMs: Long,
-        expectedParticipantId: String?
-    ): Boolean {
+    private fun resetParticipantProgress(expectedParticipantId: String?): Boolean {
+        refreshProgressionState()
         val session = ExperimentSession.current(appContext)
         if (session.mode != ExperimentSession.Mode.EXPERIMENT ||
             session.participantId != participantId ||
@@ -460,10 +460,6 @@ class ExperimentTrialLogger private constructor(
             return false
         }
 
-        activeRecord()?.let { record ->
-            record.outcome = "reset"
-            record.trialEndTime = formatTimestamp(eventTimestampMs)
-        }
         records.filter { it.notesPending }.forEach {
             it.notesPending = false
             it.noteToken = ""
@@ -486,16 +482,33 @@ class ExperimentTrialLogger private constructor(
         Log.w(TAG, "Command $command ignored: no active trial")
     }
 
-    private fun activeRecord(): TrialRecord? =
-        activePlannedTrial?.let { activeKey ->
+    private fun activeRecord(): TrialRecord? {
+        refreshProgressionState()
+        return activePlannedTrial?.let { activeKey ->
             records.lastOrNull {
-                plannedTrialKey(it.condition, it.conditionTrialNumber) == activeKey &&
+                it.progressionGeneration == progressionGeneration &&
+                    plannedTrialKey(it.condition, it.conditionTrialNumber) == activeKey &&
                     it.outcome.isBlank()
             }
         }
+    }
 
-    private fun pendingNoteRecord(): TrialRecord? =
-        records.lastOrNull { it.notesPending }
+    private fun pendingNoteRecord(): TrialRecord? {
+        refreshProgressionState()
+        return records.lastOrNull {
+            it.progressionGeneration == progressionGeneration && it.notesPending
+        }
+    }
+
+    private fun refreshProgressionState() {
+        val storedGeneration = preferences.getInt(progressionGenerationKey, 0)
+        if (storedGeneration == progressionGeneration) return
+
+        records.clear()
+        records.addAll(consolidateRecords(loadRecords()))
+        progressionGeneration = storedGeneration
+        activePlannedTrial = preferences.getString(activePlannedTrialKey, null)
+    }
 
     private fun plannedTrialKey(condition: Int, conditionTrialNumber: Int): String =
         "$condition:$conditionTrialNumber"
@@ -831,11 +844,19 @@ class ExperimentTrialLogger private constructor(
 
         internal fun hasPendingNote(context: Context, participantId: String): Boolean =
             synchronized(ExperimentSession.stateLock) {
-                val encoded = context.getSharedPreferences(
+                val preferences = context.getSharedPreferences(
                     PREFERENCES_NAME,
                     Context.MODE_PRIVATE
-                ).getString("trials_$participantId", null) ?: return@synchronized false
-                decodeStoredRecords(encoded).any { it.notesPending }
+                )
+                val encoded = preferences.getString("trials_$participantId", null)
+                    ?: return@synchronized false
+                val progressionGeneration = preferences.getInt(
+                    "progression_generation_$participantId",
+                    0
+                )
+                decodeStoredRecords(encoded).any {
+                    it.progressionGeneration == progressionGeneration && it.notesPending
+                }
             }
 
         internal fun activeTrialCondition(context: Context, participantId: String): Int? =
