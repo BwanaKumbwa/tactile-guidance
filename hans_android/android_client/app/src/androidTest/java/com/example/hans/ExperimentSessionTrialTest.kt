@@ -44,7 +44,7 @@ class ExperimentSessionTrialTest {
             val logger = ExperimentTrialLogger.forCurrentSession(context)!!
             val firstRequest = logger.acceptTarget("bottle", 1_700_000_000_000L)
             assertFalse(firstRequest.accepted)
-            assertTrue(logger.handleCommand("resetparticipant", eventTimestampMs = 1_700_000_000_500L))
+            assertFalse(logger.handleCommand("resetparticipant", eventTimestampMs = 1_700_000_000_500L))
             assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
             assertEquals(1, trialPreferences.getInt("invalid_target_count_1", 0))
             assertTrue(
@@ -164,6 +164,13 @@ class ExperimentSessionTrialTest {
             assertFalse(ExperimentSession.setCondition(context, 2))
             val logger = ExperimentTrialLogger.forCurrentSession(context)!!
             val requestTime = 1_700_000_000_000L
+            assertFalse(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "no pending trial",
+                    noteToken = "stale-token"
+                )
+            )
 
             val invalidTarget = logger.acceptTarget("bottle", requestTime)
             assertFalse(invalidTarget.accepted)
@@ -178,13 +185,46 @@ class ExperimentSessionTrialTest {
             assertTrue(logger.handleCommand("F", eventTimestampMs = requestTime + 2_000L))
             assertFalse(ExperimentTrialLogger.hasActiveTrial(context, participantId))
             assertFalse(logger.acceptTarget("banana", requestTime + 2_500L).accepted)
-            assertTrue(logger.handleCommand("NOTE", note = ""))
+            val firstNoteToken = logger.pendingNoteToken()!!
+            assertTrue(logger.handleCommand("NOTE", note = "", noteToken = firstNoteToken))
+            assertFalse(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "duplicate empty note",
+                    noteToken = firstNoteToken
+                )
+            )
 
             val second = logger.acceptTarget("banana", requestTime + 3_000L)
             assertTrue(second.accepted)
             assertEquals(2, second.trial?.conditionTrialNumber)
             assertTrue(logger.handleCommand("Y", eventTimestampMs = requestTime + 4_000L))
-            assertTrue(logger.handleCommand("NOTE", note = "Bracelet disconnected, briefly"))
+            val secondNoteToken = logger.pendingNoteToken()!!
+            assertEquals(
+                secondNoteToken,
+                ExperimentTrialLogger.forCurrentSession(context)?.pendingNoteToken()
+            )
+            assertFalse(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "stale note from previous trial",
+                    noteToken = firstNoteToken
+                )
+            )
+            assertTrue(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "Bracelet disconnected, \"briefly\"",
+                    noteToken = secondNoteToken
+                )
+            )
+            assertFalse(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "duplicate note",
+                    noteToken = secondNoteToken
+                )
+            )
 
             val conditionTwo = logger.acceptTarget("banana", requestTime + 5_000L)
             assertTrue(conditionTwo.accepted)
@@ -204,15 +244,27 @@ class ExperimentSessionTrialTest {
             assertTrue(logger.handleCommand("T"))
             assertTrue(logger.handleCommand("O"))
             assertTrue(logger.handleCommand("F", eventTimestampMs = requestTime + 7_000L))
-            assertTrue(logger.handleCommand("NOTE", note = "Bracelet disconnected, briefly"))
+            assertTrue(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "Bracelet disconnected, briefly",
+                    noteToken = logger.pendingNoteToken()
+                )
+            )
 
             val conditionTwoSecond = logger.acceptTarget("banana", requestTime + 8_000L)
             assertTrue(conditionTwoSecond.accepted)
             assertEquals(2, conditionTwoSecond.trial?.condition)
             assertEquals(2, conditionTwoSecond.trial?.conditionTrialNumber)
             assertTrue(logger.handleCommand("N", eventTimestampMs = requestTime + 9_000L))
-            assertTrue(logger.handleCommand("NOTE", note = ""))
-            assertTrue(logger.handleCommand("Y", eventTimestampMs = requestTime + 10_000L))
+            assertTrue(
+                logger.handleCommand(
+                    "NOTE",
+                    note = "",
+                    noteToken = logger.pendingNoteToken()
+                )
+            )
+            assertFalse(logger.handleCommand("Y", eventTimestampMs = requestTime + 10_000L))
 
             val csv = files.first { it.name == "participant_3.csv" }
             val rows = csv.readLines().map(::parseCsvRow)
@@ -249,7 +301,7 @@ class ExperimentSessionTrialTest {
             assertEquals("1", rows[3][11])
             assertEquals("1", rows[3][12])
             assertEquals("technical_failure", rows[3][13])
-            assertEquals("Bracelet disconnected, briefly", rows[3][15])
+            assertEquals("Bracelet disconnected, \"briefly\"", rows[3][15])
 
             assertEquals("2", rows[4][1])
             assertEquals("2", rows[4][2])

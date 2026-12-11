@@ -37,7 +37,8 @@ function global:Send-HansExperimentCommand {
     param(
         [Parameter(Mandatory = $true)][string]$Command,
         [string]$Note,
-        [string]$ParticipantId
+        [string]$ParticipantId,
+        [string]$NoteToken
     )
 
     $arguments = @(
@@ -52,12 +53,17 @@ function global:Send-HansExperimentCommand {
     if ($PSBoundParameters.ContainsKey('ParticipantId')) {
         $arguments += @('--es', 'participant_id', $ParticipantId)
     }
+    if ($PSBoundParameters.ContainsKey('NoteToken')) {
+        $arguments += @('--es', 'note_token', $NoteToken)
+    }
 
-    & $global:HansExperimentAdbPath @arguments
+    $broadcastOutput = & $global:HansExperimentAdbPath @arguments 2>&1
 
     if ($LASTEXITCODE -ne 0) {
         throw "ADB failed to send experiment command '$Command' (exit code $LASTEXITCODE)."
     }
+
+    return ($broadcastOutput -join "`n")
 }
 
 function global:ConvertTo-HansShellLiteral {
@@ -75,9 +81,44 @@ function global:Get-HansExperimentFileCheckCommand {
         "sh -c $(ConvertTo-HansShellLiteral $checkScript)"
 }
 
+function global:Get-HansExperimentBroadcastResult {
+    param([Parameter(Mandatory = $true)][string]$Output)
+
+    $match = [regex]::Match($Output, 'result=(-?\d+),\s*data="([^"]*)"')
+    if (-not $match.Success) {
+        throw "Could not verify the Android experiment command response: $Output"
+    }
+
+    return [pscustomobject]@{
+        ResultCode = [int]$match.Groups[1].Value
+        Data = $match.Groups[2].Value
+    }
+}
+
 function global:Save-HansExperimentNote {
+    param([string]$NoteToken)
+
+    if (-not $NoteToken) {
+        $pendingResponse = Send-HansExperimentCommand -Command 'PENDING_NOTE'
+        $pendingResult = Get-HansExperimentBroadcastResult -Output $pendingResponse
+        if ($pendingResult.ResultCode -ne 1 -or
+            -not $pendingResult.Data.StartsWith('PENDING_NOTE:')
+        ) {
+            Write-Host 'No completed trial is waiting for a note. Nothing was changed.'
+            return
+        }
+        $NoteToken = $pendingResult.Data.Substring('PENDING_NOTE:'.Length)
+    }
+
     $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
-    Send-HansExperimentCommand -Command 'NOTE' -Note $note
+    $saveResponse = Send-HansExperimentCommand `
+        -Command 'NOTE' -Note $note -NoteToken $NoteToken
+    $saveResult = Get-HansExperimentBroadcastResult -Output $saveResponse
+    if ($saveResult.ResultCode -ne 1 -or $saveResult.Data -ne 'NOTE_SAVED') {
+        throw 'Android rejected the note because its completed trial is no longer waiting for this note.'
+    }
+
+    Write-Host 'Note saved.'
 }
 
 function global:resetparticipant {
@@ -93,8 +134,15 @@ function global:resetparticipant {
 
 function global:Complete-HansExperimentTrial {
     param([Parameter(Mandatory = $true)][string]$Command)
-    Send-HansExperimentCommand $Command
-    Save-HansExperimentNote
+    $response = Send-HansExperimentCommand -Command $Command
+    $result = Get-HansExperimentBroadcastResult -Output $response
+    $match = [regex]::Match($result.Data, '^TRIAL_ENDED:(success|participant_failure|technical_failure):(.+)$')
+    if ($result.ResultCode -ne 1 -or -not $match.Success) {
+        throw "Android did not confirm that the trial ended. $($result.Data)"
+    }
+
+    Write-Host "Trial ended as $($match.Groups[1].Value)."
+    Save-HansExperimentNote -NoteToken $match.Groups[2].Value
 }
 
 function global:Get-HansExperimentParticipantId {
@@ -265,6 +313,7 @@ function global:Remove-HansExperimentControls {
         'ConvertTo-HansShellLiteral', 'Get-HansExperimentFileCheckCommand',
         'log', 'exportlog', 'clearlog',
         'Save-HansExperimentNote', 'Complete-HansExperimentTrial',
+        'Get-HansExperimentBroadcastResult',
         's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes', 'resetparticipant',
         'Remove-HansExperimentControls'
     )) {
