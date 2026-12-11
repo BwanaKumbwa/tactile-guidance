@@ -23,7 +23,6 @@
     <string name="condition_change_failed">Only the next condition in the participant design may be selected.</string>
     <string name="experiment_condition_order">Participant design requires Condition %1$d next. Other conditions are disabled.</string>
     <string name="experiment_design_complete">All planned trials for this participant are complete.</string>
-    <string name="trial_note_required">Save the completed trial note before continuing.</string>
     <string name="start_experiment">Start Experiment</string>
     <string name="participant_id_required">Enter a participant ID</string>
 

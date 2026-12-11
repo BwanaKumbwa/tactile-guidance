@@ -36,9 +36,7 @@ if ($global:HansExperimentPreviousRAlias) {
 function global:Send-HansExperimentCommand {
     param(
         [Parameter(Mandatory = $true)][string]$Command,
-        [string]$Note,
-        [string]$ParticipantId,
-        [string]$NoteToken
+        [string]$ParticipantId
     )
 
     $arguments = @(
@@ -47,14 +45,8 @@ function global:Send-HansExperimentCommand {
         '-p', $global:HansExperimentPackage,
         '--es', 'command', $Command
     )
-    if ($PSBoundParameters.ContainsKey('Note')) {
-        $arguments += @('--es', 'note', $Note)
-    }
     if ($PSBoundParameters.ContainsKey('ParticipantId')) {
         $arguments += @('--es', 'participant_id', $ParticipantId)
-    }
-    if ($PSBoundParameters.ContainsKey('NoteToken')) {
-        $arguments += @('--es', 'note_token', $NoteToken)
     }
 
     $broadcastOutput = & $global:HansExperimentAdbPath @arguments 2>&1
@@ -95,35 +87,6 @@ function global:Get-HansExperimentBroadcastResult {
     }
 }
 
-function global:Save-HansExperimentNote {
-    param([string]$NoteToken)
-
-    $pendingResponse = Send-HansExperimentCommand -Command 'PENDING_NOTE'
-    $pendingResult = Get-HansExperimentBroadcastResult -Output $pendingResponse
-    if ($pendingResult.ResultCode -ne 1 -or
-        -not $pendingResult.Data.StartsWith('PENDING_NOTE:')
-    ) {
-        Write-Host 'No completed trial is waiting for a note. Nothing was changed.'
-        return
-    }
-
-    $currentToken = $pendingResult.Data.Substring('PENDING_NOTE:'.Length)
-    if ($NoteToken -and $NoteToken -cne $currentToken) {
-        throw "The pending note token changed before the prompt. Expected '$currentToken'; received '$NoteToken'. Nothing was changed."
-    }
-    $NoteToken = $currentToken
-
-    $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
-    $saveResponse = Send-HansExperimentCommand `
-        -Command 'NOTE' -Note $note -NoteToken $NoteToken
-    $saveResult = Get-HansExperimentBroadcastResult -Output $saveResponse
-    if ($saveResult.ResultCode -ne 1 -or $saveResult.Data -ne 'NOTE_SAVED') {
-        throw 'Android rejected the note because its completed trial is no longer waiting for this note.'
-    }
-
-    Write-Host 'Note saved.'
-}
-
 function global:resetparticipant {
     $participantId = Get-HansExperimentParticipantId
     $confirmation = Read-Host "Type $participantId to reset only this participant's experiment progress"
@@ -139,13 +102,12 @@ function global:Complete-HansExperimentTrial {
     param([Parameter(Mandatory = $true)][string]$Command)
     $response = Send-HansExperimentCommand -Command $Command
     $result = Get-HansExperimentBroadcastResult -Output $response
-    $match = [regex]::Match($result.Data, '^TRIAL_ENDED:(success|participant_failure|technical_failure):(.+)$')
+    $match = [regex]::Match($result.Data, '^TRIAL_ENDED:(success|participant_failure|technical_failure)$')
     if ($result.ResultCode -ne 1 -or -not $match.Success) {
         throw "Android did not confirm that the trial ended. $($result.Data)"
     }
 
     Write-Host "Trial ended as $($match.Groups[1].Value)."
-    Save-HansExperimentNote -NoteToken $match.Groups[2].Value
 }
 
 function global:Get-HansExperimentParticipantId {
@@ -306,7 +268,6 @@ function global:y { Complete-HansExperimentTrial 'y' }
 function global:n { Complete-HansExperimentTrial 'n' }
 function global:f { Complete-HansExperimentTrial 'f' }
 function global:c { Send-HansExperimentCommand 'c' }
-function global:notes { Save-HansExperimentNote }
 $global:HansExperimentControlsLoaded = $true
 
 function global:Remove-HansExperimentControls {
@@ -315,9 +276,9 @@ function global:Remove-HansExperimentControls {
         'Get-HansExperimentCsvBytes', 'Test-HansExperimentRemoteFile',
         'ConvertTo-HansShellLiteral', 'Get-HansExperimentFileCheckCommand',
         'log', 'exportlog', 'clearlog',
-        'Save-HansExperimentNote', 'Complete-HansExperimentTrial',
+        'Complete-HansExperimentTrial',
         'Get-HansExperimentBroadcastResult',
-        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes', 'resetparticipant',
+        's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'resetparticipant',
         'Remove-HansExperimentControls'
     )) {
         Remove-Item "Function:\$name" -ErrorAction SilentlyContinue
@@ -333,8 +294,7 @@ function global:Remove-HansExperimentControls {
 }
 
 Write-Host "Experiment controls loaded for $global:HansExperimentPackage."
-Write-Host 'Type s, r, t, o, y, n, f, or c to send a command; y/n/f prompt for a trial note.'
-Write-Host 'After a spoken automatic Y, use notes to enter the note before the next trial.'
+Write-Host 'S/R/Y happen automatically; s/r/y are manual fallbacks. F/N/O/T are manual commands; c clears the target.'
 Write-Host 'Use resetparticipant to reset the current participant after typing their ID to confirm.'
 Write-Host 'Use log, exportlog, or clearlog for participant files.'
 Write-Host 'Run Remove-HansExperimentControls to restore the original PowerShell r alias.'

@@ -161,11 +161,6 @@ class SettingsActivity : AppCompatActivity() {
         conditionStatus.setText(
             if (activeTrial) {
                 getString(R.string.condition_locked_during_trial)
-            } else if (
-                participantId != null &&
-                ExperimentTrialLogger.hasPendingNote(this, participantId)
-            ) {
-                getString(R.string.trial_note_required)
             } else if (expectedCondition == null) {
                 getString(R.string.experiment_design_complete)
             } else {

@@ -24,24 +24,10 @@ class ExperimentCommandReceiver(
         }
 
         try {
-            if (command.trim().equals("PENDING_NOTE", ignoreCase = true)) {
-                val token = logger.pendingNoteToken()
-                if (token == null) {
-                    setResultCode(RESULT_REJECTED)
-                    setResultData("NO_PENDING_NOTE")
-                } else {
-                    setResultCode(RESULT_ACCEPTED)
-                    setResultData("PENDING_NOTE:$token")
-                }
-                return
-            }
-
             val accepted = logger.handleCommand(
                 command = command,
                 targetObject = targetObject(),
                 onTrialStarted = onTrialStarted,
-                note = intent.getStringExtra(EXTRA_NOTE),
-                noteToken = intent.getStringExtra(EXTRA_NOTE_TOKEN),
                 expectedParticipantId =
                     intent.getStringExtra(EXTRA_PARTICIPANT_ID),
                 onParticipantReset = onParticipantReset,
@@ -54,19 +40,15 @@ class ExperimentCommandReceiver(
             } else if (command.trim().equals("C", ignoreCase = true)) {
                 onClose()
                 setAcceptedResult("COMMAND_ACCEPTED")
-            } else if (command.trim().equals("NOTE", ignoreCase = true)) {
-                setAcceptedResult("NOTE_SAVED")
             } else if (command.trim().equals("RESETPARTICIPANT", ignoreCase = true)) {
                 setAcceptedResult("PARTICIPANT_RESET")
             } else if (command.trim().uppercase() in listOf("Y", "N", "F")) {
-                val outcome = logger.pendingNoteOutcome()
-                val token = logger.pendingNoteToken()
-                if (outcome != null && token != null) {
-                    setAcceptedResult("TRIAL_ENDED:$outcome:$token")
-                } else {
-                    setResultCode(RESULT_REJECTED)
-                    setResultData("TRIAL_END_NOT_CONFIRMED")
+                val outcome = when (command.trim().uppercase()) {
+                    "Y" -> "success"
+                    "N" -> "participant_failure"
+                    else -> "technical_failure"
                 }
+                setAcceptedResult("TRIAL_ENDED:$outcome")
             } else {
                 setAcceptedResult("COMMAND_ACCEPTED")
             }
@@ -84,8 +66,6 @@ class ExperimentCommandReceiver(
 
     companion object {
         const val EXTRA_COMMAND = "command"
-        const val EXTRA_NOTE = "note"
-        const val EXTRA_NOTE_TOKEN = "note_token"
         const val EXTRA_PARTICIPANT_ID = "participant_id"
         private const val RESULT_REJECTED = 0
         private const val RESULT_ACCEPTED = 1
