@@ -56,6 +56,21 @@ function global:Send-HansExperimentCommand {
     }
 }
 
+function global:ConvertTo-HansShellLiteral {
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value)
+    return "'" + $Value.Replace("'", "'\''") + "'"
+}
+
+function global:Get-HansExperimentFileCheckCommand {
+    param([Parameter(Mandatory = $true)][string]$Filename)
+
+    $remotePath = "files/experiment_logs/$Filename"
+    $quotedPath = ConvertTo-HansShellLiteral $remotePath
+    $checkScript = "if [ -f $quotedPath ]; then echo EXISTS; else echo MISSING; fi"
+    return "run-as $(ConvertTo-HansShellLiteral $global:HansExperimentPackage) " +
+        "sh -c $(ConvertTo-HansShellLiteral $checkScript)"
+}
+
 function global:Save-HansExperimentNote {
     $note = Read-Host 'Notes for completed trial (press Enter to leave empty)'
     Send-HansExperimentCommand -Command 'NOTE' -Note $note
@@ -131,10 +146,8 @@ function global:Get-HansExperimentCsvBytes {
 function global:Test-HansExperimentRemoteFile {
     param([Parameter(Mandatory = $true)][string]$Filename)
 
-    $remotePath = "files/experiment_logs/$Filename"
-    $checkCommand = "if [ -f $remotePath ]; then echo EXISTS; else echo MISSING; fi"
-    $checkOutput = & $global:HansExperimentAdbPath shell run-as `
-        $global:HansExperimentPackage sh -c $checkCommand 2>&1
+    $remoteCommand = Get-HansExperimentFileCheckCommand -Filename $Filename
+    $checkOutput = & $global:HansExperimentAdbPath shell $remoteCommand 2>&1
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         $details = ($checkOutput -join "`n").Trim()
@@ -234,6 +247,7 @@ function global:Remove-HansExperimentControls {
     foreach ($name in @(
         'Send-HansExperimentCommand', 'Get-HansExperimentParticipantId',
         'Get-HansExperimentCsvBytes', 'Test-HansExperimentRemoteFile',
+        'ConvertTo-HansShellLiteral', 'Get-HansExperimentFileCheckCommand',
         'log', 'exportlog', 'clearlog',
         'Save-HansExperimentNote', 'Complete-HansExperimentTrial',
         's', 'r', 't', 'o', 'y', 'n', 'f', 'c', 'notes',
