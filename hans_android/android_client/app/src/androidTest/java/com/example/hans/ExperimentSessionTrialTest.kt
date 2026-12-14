@@ -630,6 +630,7 @@ class ExperimentSessionTrialTest {
             assertEquals(1, conditionTwo.trial?.conditionTrialNumber)
             assertEquals("apple", conditionTwo.trial?.similarObject)
             assertEquals("L", conditionTwo.trial?.guidanceSide)
+            assertTrue(logger.recordActualGuidanceSide("RIGHT"))
             val detectionTime = requestTime + 6_000L
             assertTrue(
                 logger.recordAutomaticRecoverySuccess(
@@ -659,7 +660,7 @@ class ExperimentSessionTrialTest {
                     "similar_object", "guidance_side", "accepted_target_object",
                     "invalid_target_request_count", "trial_start_time", "recovery_success",
                     "recovery_success_time", "wrong_target_count", "overshoot_count", "outcome",
-                    "trial_end_time"
+                    "trial_end_time", "actual_guidance_side"
                 ),
                 rows.first()
             )
@@ -686,6 +687,8 @@ class ExperimentSessionTrialTest {
 
             assertEquals("2", rows[3][1])
             assertEquals("1", rows[3][2])
+            assertEquals("L", rows[3][5])
+            assertEquals("RIGHT", rows[3][15])
             assertEquals("true", rows[3][9])
             assertEquals(ExperimentTrialLogger.formatTimestamp(detectionTime), rows[3][10])
             assertEquals("1", rows[3][11])

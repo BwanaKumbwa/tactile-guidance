@@ -538,6 +538,31 @@ class ExperimentTrialLogger private constructor(
         activeRecord()?.acceptedTargetObject?.takeIf { it.isNotBlank() }
     }
 
+    @Throws(IOException::class)
+    fun recordActualGuidanceSide(side: String): Boolean =
+        synchronized(ExperimentSession.stateLock) {
+            val normalizedSide = side.uppercase(Locale.ROOT)
+            require(normalizedSide in setOf("LEFT", "RIGHT")) {
+                "Unsupported actual guidance side: $side"
+            }
+            val record = activeRecord() ?: return@synchronized false
+            if (record.condition != 2 || record.outcome.isNotBlank()) {
+                return@synchronized false
+            }
+            if (record.actualGuidanceSide == normalizedSide) return@synchronized true
+
+            record.actualGuidanceSide = normalizedSide
+            persist()
+            Log.i(
+                TAG,
+                "ACTUAL GUIDANCE SIDE: participant=${record.participantId}, " +
+                    "condition=${record.condition}, " +
+                    "condition_trial_number=${record.conditionTrialNumber}, " +
+                    "actual_guidance_side=$normalizedSide"
+            )
+            true
+        }
+
     fun printNextTrialSummary() = synchronized(ExperimentSession.stateLock) {
         refreshProgressionState()
         val active = activeRecord()
@@ -939,6 +964,7 @@ class ExperimentTrialLogger private constructor(
         var overshootCount: Int = 0,
         var outcome: String = "",
         var trialEndTime: String = "",
+        var actualGuidanceSide: String = "",
         val progressionGeneration: Int = 0
     ) {
         fun toJson() = JSONObject().apply {
@@ -957,6 +983,7 @@ class ExperimentTrialLogger private constructor(
             put("overshoot_count", overshootCount)
             put("outcome", outcome)
             put("trial_end_time", trialEndTime)
+            put("actual_guidance_side", actualGuidanceSide)
             put("progression_generation", progressionGeneration)
         }
 
@@ -975,7 +1002,8 @@ class ExperimentTrialLogger private constructor(
             wrongTargetCount.toString(),
             overshootCount.toString(),
             outcome,
-            trialEndTime
+            trialEndTime,
+            actualGuidanceSide
         ).joinToString(",") { csvEscape(it) }
 
         companion object {
@@ -998,6 +1026,7 @@ class ExperimentTrialLogger private constructor(
                 overshootCount = json.getInt("overshoot_count"),
                 outcome = json.getString("outcome"),
                 trialEndTime = json.getString("trial_end_time"),
+                actualGuidanceSide = json.optString("actual_guidance_side"),
                 progressionGeneration = json.optInt("progression_generation", 0)
             )
         }
@@ -1012,7 +1041,8 @@ class ExperimentTrialLogger private constructor(
             "participant_id,condition,condition_trial_number,target_position,similar_object," +
                 "guidance_side,accepted_target_object," +
                 "invalid_target_request_count,trial_start_time,recovery_success," +
-                "recovery_success_time,wrong_target_count,overshoot_count,outcome,trial_end_time"
+                "recovery_success_time,wrong_target_count,overshoot_count,outcome,trial_end_time," +
+                "actual_guidance_side"
 
         fun forCurrentSession(context: Context): ExperimentTrialLogger? =
             synchronized(ExperimentSession.stateLock) {

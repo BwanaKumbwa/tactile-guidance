@@ -1434,7 +1434,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         lastTargetSelectionEvent = selectionEvent
 
         val experiment = ExperimentSession.current(this)
-        var plannedTrial: PlannedExperimentTrial? = null
         var targetAcceptance = ExperimentTrialLogger.TargetAcceptance(true, "")
         if (cause.startsTrial && experiment.mode == ExperimentSession.Mode.EXPERIMENT) {
             targetAcceptance = try {
@@ -1461,7 +1460,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 }
                 return targetAcceptance
             }
-            plannedTrial = targetAcceptance.trial
             recoverySuccessRecordedTrial = null
         }
 
@@ -1477,9 +1475,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         val notifications = experimentGuidanceMonitor.selectTarget(
             target,
             condition,
-            visibleObjects,
-            plannedTrial?.similarObject,
-            plannedTrial?.guidanceSide
+            visibleObjects
         )
         enqueueExperimentNotifications(notifications, generation, prioritize = true)
         return targetAcceptance
@@ -1540,11 +1536,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
                 text = notification.message,
                 tag = tag,
                 isValid = {
-                    guidanceGeneration.get() == generation &&
+                    val valid =
+                        guidanceGeneration.get() == generation &&
                         localBrain?.activeTarget?.equals(expectedTarget, ignoreCase = true) == true &&
                         (notification.type != ExperimentGuidanceMonitor.NotificationType.HAND_PROMPT ||
                             !latestHandVisible.get()) &&
                         experimentGuidanceMonitor.isNotificationCurrent(notification)
+                    if (valid && notification.actualGuidanceSide != null) {
+                        try {
+                            ExperimentTrialLogger.forCurrentSession(this)
+                                ?.recordActualGuidanceSide(notification.actualGuidanceSide)
+                        } catch (error: IOException) {
+                            Log.e(
+                                "ExperimentLogger",
+                                "Could not save actual Condition 2 guidance side",
+                                error
+                            )
+                        }
+                    }
+                    valid
                 }
             )
         }

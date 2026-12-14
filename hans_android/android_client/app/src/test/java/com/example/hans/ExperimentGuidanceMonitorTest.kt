@@ -45,10 +45,12 @@ class ExperimentGuidanceMonitorTest {
                 )
             } else {
                 assertEquals(
-                    "Cup not in view. There is a bottle on the left. " +
-                        "The cup may be nearby. Move the camera that way.",
+                    "Cup is not currently in the field of view. There is a bottle on the left. " +
+                        "Move the camera towards it; the cup may be nearby. " +
+                        "I will notify you when the cup is detected.",
                     selection[1].message
                 )
+                assertEquals("LEFT", selection[1].actualGuidanceSide)
             }
 
             val firstDetection = monitor.update("cup", condition, listOf(obj("cup")), 1_000)
@@ -65,7 +67,7 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
-    fun conditionTwoKeepsHighestConfidenceSimilarityAndMidpointOnRight() {
+    fun conditionTwoUsesHighestConfidenceLiveReferenceAndMidpointIsRight() {
         val monitor = ExperimentGuidanceMonitor()
         val notifications = monitor.selectTarget(
             "cup",
@@ -75,11 +77,12 @@ class ExperimentGuidanceMonitorTest {
                 obj("bottle", confidence = 0.85f, centerX = 0.5f)
             )
         )
-        assertTrue(notifications[1].message.contains("bottle on the right"))
+        assertTrue(notifications[1].message.contains("a bottle on the right"))
+        assertEquals("RIGHT", notifications[1].actualGuidanceSide)
     }
 
     @Test
-    fun conditionTwoUsesAnBeforeVowelReferenceNames() {
+    fun conditionTwoLiveAppleOnLeftUsesCurrentImageSideAndCorrectArticle() {
         val notifications = ExperimentGuidanceMonitor().selectTarget(
             "banana",
             2,
@@ -87,10 +90,114 @@ class ExperimentGuidanceMonitorTest {
         )
 
         assertEquals(
-            "Banana not in view. There is a apple on the left. " +
-                "The banana may be nearby. Move the camera that way.",
+            "Banana is not currently in the field of view. There is an apple on the left. " +
+                "Move the camera towards it; the banana may be nearby. " +
+                "I will notify you when the banana is detected.",
             notifications[1].message
         )
+        assertEquals("LEFT", notifications[1].actualGuidanceSide)
+    }
+
+    @Test
+    fun conditionTwoLiveAppleOnRightUsesCurrentImageSide() {
+        val notification = ExperimentGuidanceMonitor().selectTarget(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.8f))
+        )[1]
+
+        assertTrue(notification.message.contains("apple on the right"))
+        assertEquals("RIGHT", notification.actualGuidanceSide)
+    }
+
+    @Test
+    fun conditionTwoLiveAppleAtExactMidpointMapsRight() {
+        val notification = ExperimentGuidanceMonitor().selectTarget(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.5f))
+        )[1]
+
+        assertTrue(notification.message.contains("apple on the right"))
+        assertEquals("RIGHT", notification.actualGuidanceSide)
+    }
+
+    @Test
+    fun conditionTwoLiveAppleOverridesOppositePlannedJsonSide() {
+        val plannedJsonGuidanceSide = plannedGuidanceSide("R")
+        val notification = ExperimentGuidanceMonitor().selectTarget(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.2f))
+        )[1]
+
+        assertEquals("R", plannedJsonGuidanceSide)
+        assertTrue(notification.message.contains("apple on the left"))
+        assertEquals("LEFT", notification.actualGuidanceSide)
+    }
+
+    @Test
+    fun conditionTwoMissingAppleFallsBackThenSpeaksWhenAppleAppearsLive() {
+        val monitor = ExperimentGuidanceMonitor()
+        val initial = monitor.selectTarget("banana", 2, emptyList())
+        assertEquals(
+            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
+            initial[1].message
+        )
+        assertEquals(
+            "Condition 2 not possible, no similar object detected. Move the camera.",
+            initial[1].message
+        )
+        assertTrue(monitor.update("banana", 2, emptyList(), 100).isEmpty())
+
+        val appleAppears = monitor.update(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.8f)),
+            200
+        ).single()
+        assertTrue(appleAppears.message.contains("apple on the right"))
+        assertEquals("RIGHT", appleAppears.actualGuidanceSide)
+    }
+
+    @Test
+    fun plannedLeftSideDoesNotInventDirectionWhenNoLiveAppleExists() {
+        val plannedJsonGuidanceSide = plannedGuidanceSide("L")
+        val notification = ExperimentGuidanceMonitor().selectTarget(
+            "banana",
+            2,
+            emptyList()
+        )[1]
+
+        assertEquals("L", plannedJsonGuidanceSide)
+        assertEquals(
+            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
+            notification.message
+        )
+        assertEquals(null, notification.actualGuidanceSide)
+    }
+
+    @Test
+    fun queuedConditionTwoCueIsInvalidatedWhenLiveAppleMovesOrDisappears() {
+        val monitor = ExperimentGuidanceMonitor()
+        val leftCue = monitor.selectTarget(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.2f))
+        )[1]
+        assertTrue(monitor.isNotificationCurrent(leftCue))
+
+        val rightCue = monitor.update(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.8f)),
+            100
+        ).single()
+        assertFalse(monitor.isNotificationCurrent(leftCue))
+        assertTrue(monitor.isNotificationCurrent(rightCue))
+
+        monitor.update("banana", 2, emptyList(), 200)
+        assertFalse(monitor.isNotificationCurrent(rightCue))
     }
 
     @Test
@@ -101,7 +208,7 @@ class ExperimentGuidanceMonitorTest {
             emptyList()
         )
         assertEquals(
-            "Condition 2 not possible, no semantically similar object in view",
+            "Condition 2 not possible, no similar object detected. Move the camera.",
             notifications[1].message
         )
     }
@@ -210,4 +317,33 @@ class ExperimentGuidanceMonitorTest {
         centerX: Float = 0.5f,
         isHand: Boolean = false
     ) = ExperimentGuidanceMonitor.VisibleObject(label, confidence, centerX, isHand)
+
+    private fun plannedGuidanceSide(side: String): String? {
+        val design = ExperimentDesign.parse(
+            """
+                {
+                  "P3": {
+                    "participant_id": 3,
+                    "condition_order": [0, 2, 1],
+                    "blocks": {
+                      "condition_0": [
+                        {"trial": 1, "target_object": "banana", "target_position": "B",
+                         "similar_object": null, "guidance_side": null}
+                      ],
+                      "condition_1": [
+                        {"trial": 1, "target_object": "banana", "target_position": "L",
+                         "similar_object": null, "guidance_side": null}
+                      ],
+                      "condition_2": [
+                        {"trial": 1, "target_object": "banana", "target_position": "R",
+                         "similar_object": "apple", "guidance_side": "$side"}
+                      ]
+                    }
+                  }
+                }
+            """.trimIndent(),
+            "3"
+        )
+        return design.trial(2, 1)?.guidanceSide
+    }
 }

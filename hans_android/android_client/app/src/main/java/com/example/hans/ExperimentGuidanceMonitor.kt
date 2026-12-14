@@ -21,7 +21,13 @@ class ExperimentGuidanceMonitor {
     data class Notification(
         val type: NotificationType,
         val message: String,
-        val lossEpisode: Long = -1
+        val lossEpisode: Long = -1,
+        val actualGuidanceSide: String? = null
+    )
+
+    private data class ConditionTwoCue(
+        val side: String,
+        val message: String
     )
 
     private var target = ""
@@ -33,14 +39,13 @@ class ExperimentGuidanceMonitor {
     private var lossStartedAtMs: Long? = null
     private var lossAnnounced = false
     private var lossEpisode = 0L
+    private var lastConditionTwoCue: ConditionTwoCue? = null
 
     @Synchronized
     fun selectTarget(
         selectedTarget: String,
         selectedCondition: Int,
-        visibleObjects: List<VisibleObject>,
-        plannedSimilarObject: String? = null,
-        plannedGuidanceSide: String? = null
+        visibleObjects: List<VisibleObject>
     ): List<Notification> {
         target = selectedTarget
         condition = selectedCondition
@@ -51,6 +56,7 @@ class ExperimentGuidanceMonitor {
         lossStartedAtMs = null
         lossAnnounced = false
         lossEpisode++
+        lastConditionTwoCue = null
         val targetVisible = isTargetVisible(visibleObjects)
         val notifications = mutableListOf<Notification>()
         if (!targetConfirmationSent) {
@@ -66,15 +72,10 @@ class ExperimentGuidanceMonitor {
             !initialRecoverySent
         ) {
             initialRecoverySent = true
-            notifications += Notification(
-                NotificationType.INITIAL_RECOVERY,
-                handleTargetNotVisible(
-                    selectedCondition,
-                    selectedTarget,
-                    visibleObjects,
-                    plannedSimilarObject,
-                    plannedGuidanceSide
-                )
+            notifications += recoveryNotification(
+                selectedCondition,
+                selectedTarget,
+                visibleObjects
             )
         }
         if (targetVisible) {
@@ -110,6 +111,7 @@ class ExperimentGuidanceMonitor {
             handPromptSent = false
             lossStartedAtMs = null
             lossAnnounced = false
+            lastConditionTwoCue = null
             lossEpisode++
             return emptyList()
         }
@@ -119,12 +121,29 @@ class ExperimentGuidanceMonitor {
         if (targetVisible) {
             lossStartedAtMs = null
             lossAnnounced = false
+            lastConditionTwoCue = null
             if (!targetEverDetected) {
                 targetEverDetected = true
                 notifications += targetDetectedNotification()
             }
             appendHandPromptIfNeeded(notifications, visibleObjects)
             return notifications
+        }
+
+        if (condition == 2) {
+            val cue = conditionTwoCue(target, visibleObjects)
+            if (cue != lastConditionTwoCue) {
+                lastConditionTwoCue = cue
+                notifications += if (cue == null) {
+                    Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
+                } else {
+                    Notification(
+                        NotificationType.INITIAL_RECOVERY,
+                        cue.message,
+                        actualGuidanceSide = cue.side
+                    )
+                }
+            }
         }
 
         if (targetEverDetected) {
@@ -163,10 +182,16 @@ class ExperimentGuidanceMonitor {
 
     @Synchronized
     fun isNotificationCurrent(notification: Notification): Boolean =
-        notification.type != NotificationType.TARGET_LOST ||
-            (target.isNotBlank() &&
-                lossStartedAtMs != null &&
-                lossEpisode == notification.lossEpisode)
+        when {
+            notification.type == NotificationType.TARGET_LOST ->
+                target.isNotBlank() &&
+                    lossStartedAtMs != null &&
+                    lossEpisode == notification.lossEpisode
+            notification.actualGuidanceSide != null ->
+                lastConditionTwoCue?.side == notification.actualGuidanceSide &&
+                    lastConditionTwoCue?.message == notification.message
+            else -> true
+        }
 
     @Synchronized
     fun currentTarget(): String = target
@@ -180,9 +205,7 @@ class ExperimentGuidanceMonitor {
     fun handleTargetNotVisible(
         selectedCondition: Int,
         selectedTarget: String,
-        visibleObjects: List<VisibleObject>,
-        plannedSimilarObject: String? = null,
-        plannedGuidanceSide: String? = null
+        visibleObjects: List<VisibleObject>
     ): String {
         val displayTarget = selectedTarget.replaceFirstChar { it.uppercase(Locale.ROOT) }
         if (isTargetVisible(selectedTarget, visibleObjects)) {
@@ -192,22 +215,59 @@ class ExperimentGuidanceMonitor {
         return when (selectedCondition) {
             1 -> "$displayTarget is not currently in the field of view. " +
                 "Move the camera around to look for it. I will notify you when it is detected."
-            2 -> {
-                val referenceLabel = plannedSimilarObject
-                    ?: findReferenceObject(selectedTarget, visibleObjects)?.label
-                    ?: return "Condition 2 not possible, no semantically similar object in view"
-                val direction = when (plannedGuidanceSide) {
-                    "L" -> "left"
-                    "R" -> "right"
-                    else -> findReferenceObject(selectedTarget, visibleObjects)
-                        ?.let { if (it.centerX < 0.5f) "left" else "right" }
-                        ?: return "Condition 2 not possible, no semantically similar object in view"
-                }
-                "$displayTarget not in view. There is a $referenceLabel on the $direction. " +
-                    "The ${selectedTarget.lowercase(Locale.ROOT)} may be nearby. Move the camera that way."
-            }
+            2 -> conditionTwoCue(selectedTarget, visibleObjects)?.message
+                ?: CONDITION_TWO_FALLBACK
             else -> ""
         }
+    }
+
+    private fun recoveryNotification(
+        selectedCondition: Int,
+        selectedTarget: String,
+        visibleObjects: List<VisibleObject>
+    ): Notification {
+        if (selectedCondition == 2) {
+            val cue = conditionTwoCue(selectedTarget, visibleObjects)
+            lastConditionTwoCue = cue
+            return if (cue == null) {
+                Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
+            } else {
+                Notification(
+                    NotificationType.INITIAL_RECOVERY,
+                    cue.message,
+                    actualGuidanceSide = cue.side
+                )
+            }
+        }
+        return Notification(
+            NotificationType.INITIAL_RECOVERY,
+            handleTargetNotVisible(selectedCondition, selectedTarget, visibleObjects)
+        )
+    }
+
+    private fun conditionTwoCue(
+        selectedTarget: String,
+        visibleObjects: List<VisibleObject>
+    ): ConditionTwoCue? {
+        val reference = findReferenceObject(selectedTarget, visibleObjects) ?: return null
+        val side = if (reference.centerX < 0.5f) "LEFT" else "RIGHT"
+        val direction = side.lowercase(Locale.ROOT)
+        val article = if (
+            reference.label.firstOrNull()?.lowercaseChar()?.let { it in "aeiou" } == true
+        ) {
+            "an"
+        } else {
+            "a"
+        }
+        val displayTarget = selectedTarget.replaceFirstChar { it.uppercase(Locale.ROOT) }
+        return ConditionTwoCue(
+            side = side,
+            message = "$displayTarget is not currently in the field of view. " +
+                "There is $article ${reference.label} on the $direction. " +
+                "Move the camera towards it; the ${selectedTarget.lowercase(Locale.ROOT)} " +
+                "may be nearby. I will notify you when the " +
+                "${selectedTarget.lowercase(Locale.ROOT)} is detected."
+        )
     }
 
     private fun appendHandPromptIfNeeded(
@@ -256,12 +316,15 @@ class ExperimentGuidanceMonitor {
         handPromptSent = false
         lossStartedAtMs = null
         lossAnnounced = false
+        lastConditionTwoCue = null
         lossEpisode++
     }
 
     companion object {
         const val HAND_PROMPT = "Please bring your hand into view to begin guidance."
         const val TARGET_LOSS_ANNOUNCEMENT_DELAY_MS = 3_000L
+        const val CONDITION_TWO_FALLBACK =
+            "Condition 2 not possible, no similar object detected. Move the camera."
         private val EXPERIMENT_CONDITIONS = setOf(0, 1, 2)
         private val RECOVERY_CONDITIONS = setOf(1, 2)
 
