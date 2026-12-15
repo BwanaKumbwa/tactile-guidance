@@ -40,6 +40,7 @@ class ExperimentGuidanceMonitor {
     private var lossAnnounced = false
     private var lossEpisode = 0L
     private var lastConditionTwoCue: ConditionTwoCue? = null
+    private var conditionTwoFallbackSent = false
 
     @Synchronized
     fun selectTarget(
@@ -57,6 +58,7 @@ class ExperimentGuidanceMonitor {
         lossAnnounced = false
         lossEpisode++
         lastConditionTwoCue = null
+        conditionTwoFallbackSent = false
         val targetVisible = isTargetVisible(visibleObjects)
         val notifications = mutableListOf<Notification>()
         if (!targetConfirmationSent) {
@@ -132,17 +134,24 @@ class ExperimentGuidanceMonitor {
 
         if (condition == 2) {
             val cue = conditionTwoCue(target, visibleObjects)
-            if (cue != lastConditionTwoCue) {
+            if (cue != null && cue != lastConditionTwoCue) {
                 lastConditionTwoCue = cue
-                notifications += if (cue == null) {
-                    Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
-                } else {
-                    Notification(
-                        NotificationType.INITIAL_RECOVERY,
-                        cue.message,
-                        actualGuidanceSide = cue.side
-                    )
-                }
+                notifications += Notification(
+                    NotificationType.INITIAL_RECOVERY,
+                    cue.message,
+                    actualGuidanceSide = cue.side
+                )
+            } else if (
+                cue == null &&
+                lastConditionTwoCue != null &&
+                !conditionTwoFallbackSent
+            ) {
+                lastConditionTwoCue = null
+                conditionTwoFallbackSent = true
+                notifications += Notification(
+                    NotificationType.INITIAL_RECOVERY,
+                    CONDITION_TWO_FALLBACK
+                )
             }
         }
 
@@ -229,6 +238,7 @@ class ExperimentGuidanceMonitor {
         if (selectedCondition == 2) {
             val cue = conditionTwoCue(selectedTarget, visibleObjects)
             lastConditionTwoCue = cue
+            if (cue == null) conditionTwoFallbackSent = true
             return if (cue == null) {
                 Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
             } else {
@@ -317,6 +327,7 @@ class ExperimentGuidanceMonitor {
         lossStartedAtMs = null
         lossAnnounced = false
         lastConditionTwoCue = null
+        conditionTwoFallbackSent = false
         lossEpisode++
     }
 

@@ -137,7 +137,7 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
-    fun conditionTwoMissingAppleFallsBackThenSpeaksWhenAppleAppearsLive() {
+    fun conditionTwoFallbackIsSpokenOnceAfterReferenceAppearsAndDisappears() {
         val monitor = ExperimentGuidanceMonitor()
         val initial = monitor.selectTarget("banana", 2, emptyList())
         assertEquals(
@@ -158,6 +158,17 @@ class ExperimentGuidanceMonitorTest {
         ).single()
         assertTrue(appleAppears.message.contains("apple on the right"))
         assertEquals("RIGHT", appleAppears.actualGuidanceSide)
+
+        assertTrue(monitor.update("banana", 2, emptyList(), 300).isEmpty())
+        assertTrue(monitor.update("banana", 2, emptyList(), 400).isEmpty())
+
+        val nextTrial = monitor.resetForTrial(emptyList())
+        assertEquals(
+            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
+            nextTrial.single { it.type == ExperimentGuidanceMonitor.NotificationType.INITIAL_RECOVERY }
+                .message
+        )
+        assertTrue(monitor.update("banana", 2, emptyList(), 500).isEmpty())
     }
 
     @Test
