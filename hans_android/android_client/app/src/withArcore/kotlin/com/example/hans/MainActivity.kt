@@ -1475,7 +1475,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, GLSurface
         val notifications = experimentGuidanceMonitor.selectTarget(
             target,
             condition,
-            visibleObjects
+            visibleObjects,
+            SystemClock.elapsedRealtime()
         )
         enqueueExperimentNotifications(notifications, generation, prioritize = true)
         return targetAcceptance

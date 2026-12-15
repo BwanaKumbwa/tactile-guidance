@@ -137,38 +137,54 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
-    fun conditionTwoFallbackIsSpokenOnceAfterReferenceAppearsAndDisappears() {
+    fun conditionTwoFallbackWaitsThreeSecondsAndCanBeRepeatedNextTrial() {
         val monitor = ExperimentGuidanceMonitor()
-        val initial = monitor.selectTarget("banana", 2, emptyList())
+        val initial = monitor.selectTarget("banana", 2, emptyList(), 0)
+        assertEquals(1, initial.size)
+        assertTrue(monitor.update("banana", 2, emptyList(), 2_999).isEmpty())
         assertEquals(
             ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
-            initial[1].message
+            monitor.update("banana", 2, emptyList(), 3_000).single().message
         )
-        assertEquals(
-            "Condition 2 not possible, no similar object detected. Move the camera.",
-            initial[1].message
-        )
-        assertTrue(monitor.update("banana", 2, emptyList(), 100).isEmpty())
 
         val appleAppears = monitor.update(
             "banana",
             2,
             listOf(obj("apple", centerX = 0.8f)),
-            200
+            3_100
         ).single()
         assertTrue(appleAppears.message.contains("apple on the right"))
         assertEquals("RIGHT", appleAppears.actualGuidanceSide)
 
-        assertTrue(monitor.update("banana", 2, emptyList(), 300).isEmpty())
-        assertTrue(monitor.update("banana", 2, emptyList(), 400).isEmpty())
+        assertTrue(monitor.update("banana", 2, emptyList(), 3_200).isEmpty())
+        assertTrue(monitor.update("banana", 2, emptyList(), 6_200).isEmpty())
 
-        val nextTrial = monitor.resetForTrial(emptyList())
+        val nextTrial = monitor.resetForTrial(emptyList(), 7_000)
+        assertEquals(1, nextTrial.size)
+        assertTrue(monitor.update("banana", 2, emptyList(), 9_999).isEmpty())
         assertEquals(
             ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
-            nextTrial.single { it.type == ExperimentGuidanceMonitor.NotificationType.INITIAL_RECOVERY }
-                .message
+            monitor.update("banana", 2, emptyList(), 10_000).single().message
         )
-        assertTrue(monitor.update("banana", 2, emptyList(), 500).isEmpty())
+    }
+
+    @Test
+    fun conditionTwoAppleDetectedBeforeThreeSecondsSpeaksGuidanceInsteadOfFallback() {
+        val monitor = ExperimentGuidanceMonitor()
+        val initial = monitor.selectTarget("banana", 2, emptyList(), 0)
+        assertEquals(1, initial.size)
+        assertTrue(monitor.update("banana", 2, emptyList(), 1_000).isEmpty())
+
+        val appleAppears = monitor.update(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.8f)),
+            2_500
+        ).single()
+        assertTrue(appleAppears.message.contains("apple on the right"))
+
+        assertTrue(monitor.update("banana", 2, emptyList(), 3_000).isEmpty())
+        assertTrue(monitor.update("banana", 2, emptyList(), 6_000).isEmpty())
     }
 
     @Test
@@ -189,10 +205,7 @@ class ExperimentGuidanceMonitorTest {
                 100
             ).isEmpty()
         )
-        assertEquals(
-            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
-            monitor.update("banana", 2, emptyList(), 200).single().message
-        )
+        assertTrue(monitor.update("banana", 2, emptyList(), 200).isEmpty())
         assertTrue(
             monitor.update(
                 "banana",
@@ -213,14 +226,11 @@ class ExperimentGuidanceMonitorTest {
             "banana",
             2,
             emptyList()
-        )[1]
+        )
 
         assertEquals("L", plannedJsonGuidanceSide)
-        assertEquals(
-            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
-            notification.message
-        )
-        assertEquals(null, notification.actualGuidanceSide)
+        assertEquals(1, notification.size)
+        assertTrue(notification.none { it.actualGuidanceSide != null })
     }
 
     @Test
@@ -241,8 +251,7 @@ class ExperimentGuidanceMonitorTest {
         ).isEmpty())
         assertFalse(monitor.isNotificationCurrent(leftCue))
 
-        val fallback = monitor.update("banana", 2, emptyList(), 200).single()
-        assertEquals(ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK, fallback.message)
+        assertTrue(monitor.update("banana", 2, emptyList(), 200).isEmpty())
         assertFalse(monitor.isNotificationCurrent(leftCue))
         assertTrue(
             monitor.update(
@@ -256,14 +265,18 @@ class ExperimentGuidanceMonitorTest {
 
     @Test
     fun conditionTwoKeepsExistingNoSimilarObjectMessage() {
-        val notifications = ExperimentGuidanceMonitor().selectTarget(
+        val monitor = ExperimentGuidanceMonitor()
+        val notifications = monitor.selectTarget(
             "cup",
             2,
-            emptyList()
+            emptyList(),
+            0
         )
+        assertEquals(1, notifications.size)
+        assertTrue(monitor.update("cup", 2, emptyList(), 2_999).isEmpty())
         assertEquals(
             "Condition 2 not possible, no similar object detected. Move the camera.",
-            notifications[1].message
+            monitor.update("cup", 2, emptyList(), 3_000).single().message
         )
     }
 

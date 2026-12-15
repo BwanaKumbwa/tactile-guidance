@@ -42,12 +42,14 @@ class ExperimentGuidanceMonitor {
     private var lastConditionTwoCue: ConditionTwoCue? = null
     private var conditionTwoFallbackSent = false
     private var conditionTwoSimilarityGuidanceSent = false
+    private var conditionTwoReferenceMissingSinceMs: Long? = null
 
     @Synchronized
     fun selectTarget(
         selectedTarget: String,
         selectedCondition: Int,
-        visibleObjects: List<VisibleObject>
+        visibleObjects: List<VisibleObject>,
+        elapsedRealtimeMs: Long = 0L
     ): List<Notification> {
         target = selectedTarget
         condition = selectedCondition
@@ -61,6 +63,7 @@ class ExperimentGuidanceMonitor {
         lastConditionTwoCue = null
         conditionTwoFallbackSent = false
         conditionTwoSimilarityGuidanceSent = false
+        conditionTwoReferenceMissingSinceMs = null
         val targetVisible = isTargetVisible(visibleObjects)
         val notifications = mutableListOf<Notification>()
         if (!targetConfirmationSent) {
@@ -76,11 +79,13 @@ class ExperimentGuidanceMonitor {
             !initialRecoverySent
         ) {
             initialRecoverySent = true
-            notifications += recoveryNotification(
+            val recovery = recoveryNotification(
                 selectedCondition,
                 selectedTarget,
-                visibleObjects
+                visibleObjects,
+                elapsedRealtimeMs
             )
+            if (recovery != null) notifications += recovery
         }
         if (targetVisible) {
             targetEverDetected = true
@@ -118,6 +123,7 @@ class ExperimentGuidanceMonitor {
             lastConditionTwoCue = null
             conditionTwoFallbackSent = false
             conditionTwoSimilarityGuidanceSent = false
+            conditionTwoReferenceMissingSinceMs = null
             lossEpisode++
             return emptyList()
         }
@@ -128,6 +134,7 @@ class ExperimentGuidanceMonitor {
             lossStartedAtMs = null
             lossAnnounced = false
             lastConditionTwoCue = null
+            conditionTwoReferenceMissingSinceMs = null
             if (!targetEverDetected) {
                 targetEverDetected = true
                 notifications += targetDetectedNotification()
@@ -139,6 +146,7 @@ class ExperimentGuidanceMonitor {
         if (condition == 2) {
             val cue = conditionTwoCue(target, visibleObjects)
             if (cue != null) {
+                conditionTwoReferenceMissingSinceMs = null
                 val cueChanged = cue != lastConditionTwoCue
                 lastConditionTwoCue = cue
                 if (cueChanged && !conditionTwoSimilarityGuidanceSent) {
@@ -149,14 +157,20 @@ class ExperimentGuidanceMonitor {
                         actualGuidanceSide = cue.side
                     )
                 }
-            } else if (lastConditionTwoCue != null) {
+            } else {
                 lastConditionTwoCue = null
-                if (!conditionTwoFallbackSent) {
-                    conditionTwoFallbackSent = true
-                    notifications += Notification(
-                        NotificationType.INITIAL_RECOVERY,
-                        CONDITION_TWO_FALLBACK
-                    )
+                if (!conditionTwoFallbackSent && !conditionTwoSimilarityGuidanceSent) {
+                    val missingSince = conditionTwoReferenceMissingSinceMs
+                        ?: elapsedRealtimeMs.also {
+                            conditionTwoReferenceMissingSinceMs = it
+                        }
+                    if (elapsedRealtimeMs - missingSince >= CONDITION_TWO_FALLBACK_DELAY_MS) {
+                        conditionTwoFallbackSent = true
+                        notifications += Notification(
+                            NotificationType.INITIAL_RECOVERY,
+                            CONDITION_TWO_FALLBACK
+                        )
+                    }
                 }
             }
         }
@@ -212,9 +226,12 @@ class ExperimentGuidanceMonitor {
     fun currentTarget(): String = target
 
     @Synchronized
-    fun resetForTrial(visibleObjects: List<VisibleObject>): List<Notification> {
+    fun resetForTrial(
+        visibleObjects: List<VisibleObject>,
+        elapsedRealtimeMs: Long = 0L
+    ): List<Notification> {
         if (target.isBlank() || condition !in EXPERIMENT_CONDITIONS) return emptyList()
-        return selectTarget(target, condition, visibleObjects)
+        return selectTarget(target, condition, visibleObjects, elapsedRealtimeMs)
     }
 
     fun handleTargetNotVisible(
@@ -239,25 +256,23 @@ class ExperimentGuidanceMonitor {
     private fun recoveryNotification(
         selectedCondition: Int,
         selectedTarget: String,
-        visibleObjects: List<VisibleObject>
-    ): Notification {
+        visibleObjects: List<VisibleObject>,
+        elapsedRealtimeMs: Long
+    ): Notification? {
         if (selectedCondition == 2) {
             val cue = conditionTwoCue(selectedTarget, visibleObjects)
             lastConditionTwoCue = cue
             if (cue == null) {
-                conditionTwoFallbackSent = true
+                conditionTwoReferenceMissingSinceMs = elapsedRealtimeMs
+                return null
             } else {
                 conditionTwoSimilarityGuidanceSent = true
             }
-            return if (cue == null) {
-                Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
-            } else {
-                Notification(
-                    NotificationType.INITIAL_RECOVERY,
-                    cue.message,
-                    actualGuidanceSide = cue.side
-                )
-            }
+            return Notification(
+                NotificationType.INITIAL_RECOVERY,
+                cue.message,
+                actualGuidanceSide = cue.side
+            )
         }
         return Notification(
             NotificationType.INITIAL_RECOVERY,
@@ -339,12 +354,14 @@ class ExperimentGuidanceMonitor {
         lastConditionTwoCue = null
         conditionTwoFallbackSent = false
         conditionTwoSimilarityGuidanceSent = false
+        conditionTwoReferenceMissingSinceMs = null
         lossEpisode++
     }
 
     companion object {
         const val HAND_PROMPT = "Please bring your hand into view to begin guidance."
         const val TARGET_LOSS_ANNOUNCEMENT_DELAY_MS = 3_000L
+        const val CONDITION_TWO_FALLBACK_DELAY_MS = 3_000L
         const val CONDITION_TWO_FALLBACK =
             "Condition 2 not possible, no similar object detected. Move the camera."
         private val EXPERIMENT_CONDITIONS = setOf(0, 1, 2)
