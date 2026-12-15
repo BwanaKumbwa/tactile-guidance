@@ -172,6 +172,41 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
+    fun conditionTwoSimilarityGuidanceIsSpokenOncePerTrial() {
+        val monitor = ExperimentGuidanceMonitor()
+        val initial = monitor.selectTarget(
+            "banana",
+            2,
+            listOf(obj("apple", centerX = 0.2f))
+        )
+        assertTrue(initial[1].message.contains("apple on the left"))
+
+        assertTrue(
+            monitor.update(
+                "banana",
+                2,
+                listOf(obj("apple", centerX = 0.8f)),
+                100
+            ).isEmpty()
+        )
+        assertEquals(
+            ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK,
+            monitor.update("banana", 2, emptyList(), 200).single().message
+        )
+        assertTrue(
+            monitor.update(
+                "banana",
+                2,
+                listOf(obj("apple", centerX = 0.8f)),
+                300
+            ).isEmpty()
+        )
+
+        val nextTrial = monitor.resetForTrial(listOf(obj("apple", centerX = 0.8f)))
+        assertTrue(nextTrial.any { it.message.contains("apple on the right") })
+    }
+
+    @Test
     fun plannedLeftSideDoesNotInventDirectionWhenNoLiveAppleExists() {
         val plannedJsonGuidanceSide = plannedGuidanceSide("L")
         val notification = ExperimentGuidanceMonitor().selectTarget(
@@ -189,7 +224,7 @@ class ExperimentGuidanceMonitorTest {
     }
 
     @Test
-    fun queuedConditionTwoCueIsInvalidatedWhenLiveAppleMovesOrDisappears() {
+    fun queuedConditionTwoCueIsInvalidatedWithoutRepeatingGuidance() {
         val monitor = ExperimentGuidanceMonitor()
         val leftCue = monitor.selectTarget(
             "banana",
@@ -198,17 +233,25 @@ class ExperimentGuidanceMonitorTest {
         )[1]
         assertTrue(monitor.isNotificationCurrent(leftCue))
 
-        val rightCue = monitor.update(
+        assertTrue(monitor.update(
             "banana",
             2,
             listOf(obj("apple", centerX = 0.8f)),
             100
-        ).single()
+        ).isEmpty())
         assertFalse(monitor.isNotificationCurrent(leftCue))
-        assertTrue(monitor.isNotificationCurrent(rightCue))
 
-        monitor.update("banana", 2, emptyList(), 200)
-        assertFalse(monitor.isNotificationCurrent(rightCue))
+        val fallback = monitor.update("banana", 2, emptyList(), 200).single()
+        assertEquals(ExperimentGuidanceMonitor.CONDITION_TWO_FALLBACK, fallback.message)
+        assertFalse(monitor.isNotificationCurrent(leftCue))
+        assertTrue(
+            monitor.update(
+                "banana",
+                2,
+                listOf(obj("apple", centerX = 0.8f)),
+                300
+            ).isEmpty()
+        )
     }
 
     @Test

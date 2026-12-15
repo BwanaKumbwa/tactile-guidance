@@ -41,6 +41,7 @@ class ExperimentGuidanceMonitor {
     private var lossEpisode = 0L
     private var lastConditionTwoCue: ConditionTwoCue? = null
     private var conditionTwoFallbackSent = false
+    private var conditionTwoSimilarityGuidanceSent = false
 
     @Synchronized
     fun selectTarget(
@@ -59,6 +60,7 @@ class ExperimentGuidanceMonitor {
         lossEpisode++
         lastConditionTwoCue = null
         conditionTwoFallbackSent = false
+        conditionTwoSimilarityGuidanceSent = false
         val targetVisible = isTargetVisible(visibleObjects)
         val notifications = mutableListOf<Notification>()
         if (!targetConfirmationSent) {
@@ -114,6 +116,8 @@ class ExperimentGuidanceMonitor {
             lossStartedAtMs = null
             lossAnnounced = false
             lastConditionTwoCue = null
+            conditionTwoFallbackSent = false
+            conditionTwoSimilarityGuidanceSent = false
             lossEpisode++
             return emptyList()
         }
@@ -134,24 +138,26 @@ class ExperimentGuidanceMonitor {
 
         if (condition == 2) {
             val cue = conditionTwoCue(target, visibleObjects)
-            if (cue != null && cue != lastConditionTwoCue) {
+            if (cue != null) {
+                val cueChanged = cue != lastConditionTwoCue
                 lastConditionTwoCue = cue
-                notifications += Notification(
-                    NotificationType.INITIAL_RECOVERY,
-                    cue.message,
-                    actualGuidanceSide = cue.side
-                )
-            } else if (
-                cue == null &&
-                lastConditionTwoCue != null &&
-                !conditionTwoFallbackSent
-            ) {
+                if (cueChanged && !conditionTwoSimilarityGuidanceSent) {
+                    conditionTwoSimilarityGuidanceSent = true
+                    notifications += Notification(
+                        NotificationType.INITIAL_RECOVERY,
+                        cue.message,
+                        actualGuidanceSide = cue.side
+                    )
+                }
+            } else if (lastConditionTwoCue != null) {
                 lastConditionTwoCue = null
-                conditionTwoFallbackSent = true
-                notifications += Notification(
-                    NotificationType.INITIAL_RECOVERY,
-                    CONDITION_TWO_FALLBACK
-                )
+                if (!conditionTwoFallbackSent) {
+                    conditionTwoFallbackSent = true
+                    notifications += Notification(
+                        NotificationType.INITIAL_RECOVERY,
+                        CONDITION_TWO_FALLBACK
+                    )
+                }
             }
         }
 
@@ -238,7 +244,11 @@ class ExperimentGuidanceMonitor {
         if (selectedCondition == 2) {
             val cue = conditionTwoCue(selectedTarget, visibleObjects)
             lastConditionTwoCue = cue
-            if (cue == null) conditionTwoFallbackSent = true
+            if (cue == null) {
+                conditionTwoFallbackSent = true
+            } else {
+                conditionTwoSimilarityGuidanceSent = true
+            }
             return if (cue == null) {
                 Notification(NotificationType.INITIAL_RECOVERY, CONDITION_TWO_FALLBACK)
             } else {
@@ -328,6 +338,7 @@ class ExperimentGuidanceMonitor {
         lossAnnounced = false
         lastConditionTwoCue = null
         conditionTwoFallbackSent = false
+        conditionTwoSimilarityGuidanceSent = false
         lossEpisode++
     }
 
